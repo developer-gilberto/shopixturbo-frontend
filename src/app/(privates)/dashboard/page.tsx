@@ -516,7 +516,7 @@ export default async function Dashboard({
                 >
                   {Math.round(stop.value)}%
                   <div
-                    className="pointer-events-none invisible absolute left-1/2 top-full z-10 w-max -translate-x-1/2 rounded-card bg-[var(--color-card-bg)] p-3 text-left opacity-0 shadow-card transition-opacity group-hover:visible group-hover:opacity-100"
+                    className="pointer-events-none invisible absolute left-1/2 top-full z-10 w-max -translate-x-1/2 rounded-card bg-card-bg p-3 text-left opacity-0 shadow-card transition-opacity group-hover:visible group-hover:opacity-100"
                     style={{ textShadow: 'none' }}
                   >
                     <p className="text-xs font-black uppercase tracking-widest text-label">
