@@ -13,8 +13,8 @@ export const DEFAULT_ORDER_STATUS = 'SHIPPED';
 
 export const INTERVAL_DAYS_OPTIONS: { value: string; label: string }[] = [
   { value: '1', label: 'Hoje' },
-  { value: '7', label: '7 dias' },
-  { value: '15', label: '15 dias' },
+  { value: '7', label: 'Últimos 7 dias' },
+  { value: '15', label: 'Últimos 15 dias' },
 ];
 
 export const DEFAULT_INTERVAL_DAYS = '15';
