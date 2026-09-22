@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   HiOutlineClipboardList,
+  HiOutlineCreditCard,
   HiOutlineCube,
   HiOutlineHome,
   HiOutlineUser,
 } from 'react-icons/hi';
+import { MdOutlineSupportAgent } from 'react-icons/md';
 import { SyncProductsButton } from '@/components/ui/sync-products-button';
 
 interface SidebarProps {
@@ -21,6 +23,11 @@ const NAV_LINKS = [
   { href: '/products', label: 'Produtos', Icon: HiOutlineCube },
   { href: '/orders', label: 'Pedidos', Icon: HiOutlineClipboardList },
   { href: '/my-account', label: 'Minha conta', Icon: HiOutlineUser },
+];
+
+const PLACEHOLDER_TABS = [
+  { label: 'Assinatura', Icon: HiOutlineCreditCard },
+  { label: 'Suporte', Icon: MdOutlineSupportAgent },
 ];
 
 export function Sidebar({ open, onClose, hasStore }: SidebarProps) {
@@ -69,6 +76,16 @@ export function Sidebar({ open, onClose, hasStore }: SidebarProps) {
               </Link>
             );
           })}
+          {PLACEHOLDER_TABS.map(({ label, Icon }) => (
+            <div
+              key={label}
+              className="flex cursor-not-allowed items-center gap-2 rounded-btn-input p-2 text-body opacity-70"
+              aria-disabled="true"
+            >
+              <Icon className="text-xl" />
+              {label}
+            </div>
+          ))}
         </nav>
 
         {pathname === '/products' ? <SyncProductsButton /> : null}
