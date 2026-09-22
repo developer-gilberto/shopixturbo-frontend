@@ -1,11 +1,3 @@
-import { ConnectShopeeButton } from '@/components/ui/connect-shopee-button';
-import { CopyText } from '@/components/ui/copy-text';
-import { ORDER_STATUSES } from '@/components/ui/order-status-options';
-import { PlainReport } from '@/components/ui/plain-report';
-import { PrintReportButton } from '@/components/ui/print-report-button';
-import { verifySession } from '@/lib/dal';
-import { generateReportText } from '@/lib/report-text';
-import { getShopIdFromCookie, getTokenFromCookie } from '@/lib/session';
 import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -15,6 +7,14 @@ import { HiOutlineCube } from 'react-icons/hi';
 import { LiaFileInvoiceDollarSolid } from 'react-icons/lia';
 import { LuClipboardList } from 'react-icons/lu';
 import { TbDatabaseDollar } from 'react-icons/tb';
+import { ConnectShopeeButton } from '@/components/ui/connect-shopee-button';
+import { CopyText } from '@/components/ui/copy-text';
+import { ORDER_STATUSES } from '@/components/ui/order-status-options';
+import { PlainReport } from '@/components/ui/plain-report';
+import { PrintReportButton } from '@/components/ui/print-report-button';
+import { verifySession } from '@/lib/dal';
+import { generateReportText } from '@/lib/report-text';
+import { getShopIdFromCookie, getTokenFromCookie } from '@/lib/session';
 
 interface OrderItem {
   item_id: number;
@@ -352,7 +352,7 @@ export default async function Dashboard({
       value:
         totalRevenue > 0 ? (summary.total_items_cost / totalRevenue) * 100 : 0,
       amount: formatBRL(summary.total_items_cost),
-      color: 'bg-graphic-cost',
+      color: 'var(--color-graphic-cost)',
     },
     {
       label: 'Impostos',
@@ -361,7 +361,7 @@ export default async function Dashboard({
           ? (summary.total_government_taxes / totalRevenue) * 100
           : 0,
       amount: formatBRL(summary.total_government_taxes),
-      color: 'bg-graphic-tax',
+      color: 'var(--color-graphic-tax)',
     },
     {
       label: 'Tarifa Shopee',
@@ -370,27 +370,56 @@ export default async function Dashboard({
           ? (summary.total_shopee_commission / totalRevenue) * 100
           : 0,
       amount: formatBRL(summary.total_shopee_commission),
-      color: 'bg-graphic-fee-shopee',
+      color: 'var(--color-graphic-fee-shopee)',
     },
     {
       label: 'Frete',
       value:
         totalRevenue > 0 ? (summary.total_shipping / totalRevenue) * 100 : 0,
       amount: formatBRL(summary.total_shipping),
-      color: 'bg-graphic-shipping',
+      color: 'var(--color-graphic-shipping)',
     },
     {
       label: 'Lucro Líquido',
       value:
         totalRevenue > 0 ? (summary.total_net_profit / totalRevenue) * 100 : 0,
       amount: formatBRL(summary.total_net_profit),
-      color: 'bg-graphic-profit',
+      color: 'var(--color-graphic-profit)',
     },
   ];
 
   const VISIBLE_CHART_SEGMENTS = CHART_SEGMENTS.filter(
     (segment) => segment.value > 0,
   );
+
+  const PIE_CHART_STOPS = VISIBLE_CHART_SEGMENTS.reduce<
+    {
+      label: string;
+      amount: string;
+      value: number;
+      color: string;
+      from: number;
+      to: number;
+    }[]
+  >((acc, segment) => {
+    const from = acc.length ? acc[acc.length - 1].to : 0;
+    acc.push({
+      label: segment.label,
+      amount: segment.amount,
+      value: segment.value,
+      color: segment.color,
+      from,
+      to: from + Math.max(0, segment.value),
+    });
+    return acc;
+  }, []);
+
+  const PIE_CHART_BACKGROUND =
+    PIE_CHART_STOPS.length > 0
+      ? `conic-gradient(${PIE_CHART_STOPS.map(
+          (stop) => `${stop.color} ${stop.from}% ${stop.to}%`,
+        ).join(', ')})`
+      : 'var(--color-card-border)';
 
   const STAT_CARDS = [
     {
@@ -458,35 +487,69 @@ export default async function Dashboard({
           </div>
         </div>
 
-        {/* Barra horizontal multi-segmento */}
-        <div className="mb-6 flex h-10 w-full overflow-hidden rounded-full bg-card-border sm:h-12">
-          {VISIBLE_CHART_SEGMENTS.map((seg) => (
-            <div
-              key={seg.label}
-              className={`${seg.color} flex h-full items-center justify-center text-xl font-bold text-white transition-all`}
-              style={{ width: `${Math.max(0, seg.value)}%` }}
-              title={`${seg.label}: ${Math.round(seg.value)}%`}
-            >
-              <span className="hidden sm:inline">{Math.round(seg.value)}%</span>
-            </div>
-          ))}
-        </div>
+        {/* Gráfico de pizza */}
+        <div className="mb-6 flex flex-col items-center gap-6 md:flex-row md:justify-center md:gap-16">
+          <div
+            className="relative h-56 w-56 shrink-0 rounded-full shadow-card sm:h-64 sm:w-64"
+            style={{ background: PIE_CHART_BACKGROUND }}
+          >
+            <div className="absolute inset-9 rounded-full bg-card-bg" />
+            {PIE_CHART_STOPS.map((stop) => {
+              const midPercent = (stop.from + stop.to) / 2;
+              const angle = (midPercent / 100) * 360;
+              const rad = (angle * Math.PI) / 180;
+              const radius =
+                (2 / 3) * ((50 ** 3 - 36 ** 3) / (50 ** 2 - 36 ** 2));
+              const x = 50 + radius * Math.sin(rad);
+              const y = 50 - radius * Math.cos(rad);
+              return (
+                <div
+                  key={stop.from}
+                  className="group absolute text-sm font-bold text-white hover:z-20 sm:text-base"
+                  style={{
+                    left: `${x}%`,
+                    top: `${y}%`,
+                    transform: 'translate(-50%, -50%)',
+                    textShadow:
+                      '0 0 4px rgba(0,0,0,0.4), 0 1px 3px rgba(0,0,0,0.6)',
+                  }}
+                >
+                  {Math.round(stop.value)}%
+                  <div
+                    className="pointer-events-none invisible absolute left-1/2 top-full z-10 w-max -translate-x-1/2 rounded-card bg-[var(--color-card-bg)] p-3 text-left opacity-0 shadow-card transition-opacity group-hover:visible group-hover:opacity-100"
+                    style={{ textShadow: 'none' }}
+                  >
+                    <p className="text-xs font-black uppercase tracking-widest text-label">
+                      {stop.label}
+                    </p>
+                    <p className="mt-1 text-sm font-extrabold text-heading">
+                      {stop.amount}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
-        {/* Legenda */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-          {CHART_SEGMENTS.map((seg) => (
-            <div key={seg.label} className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <div className={`h-5 w-5 shrink-0 rounded-full ${seg.color}`} />
-                <p className="text-xl font-bold uppercase text-label">
-                  {seg.label}
+          {/* Legenda */}
+          <div className="grid w-full grid-cols-2 gap-4 sm:grid-cols-3 lg:max-w-xl">
+            {CHART_SEGMENTS.map((seg) => (
+              <div key={seg.label} className="flex flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <div
+                    className="h-5 w-5 shrink-0 rounded-full"
+                    style={{ backgroundColor: seg.color }}
+                  />
+                  <p className="text-xl font-bold uppercase text-label">
+                    {seg.label}
+                  </p>
+                </div>
+                <p className="pl-7 text-xl font-bold text-heading">
+                  {seg.amount}
                 </p>
               </div>
-              <p className="pl-7 text-xl font-bold text-heading">
-                {seg.amount}
-              </p>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </section>
 
