@@ -1,7 +1,9 @@
 import Image from 'next/image';
+import { SubscriptionPanel } from '@/components/subscription/subscription-panel';
 import { ConnectShopeeButton } from '@/components/ui/connect-shopee-button';
 import { verifySession } from '@/lib/dal';
 import { getShopIdFromCookie, getTokenFromCookie } from '@/lib/session';
+import { getSubscriptionSnapshot } from '@/lib/subscription-data';
 
 interface Shop {
   id: string;
@@ -29,6 +31,9 @@ export default async function MyAccountPage() {
   const { user } = await verifySession();
   const token = await getTokenFromCookie();
   const shopId = await getShopIdFromCookie();
+  const subscription = await getSubscriptionSnapshot();
+
+  const billingPanel = <SubscriptionPanel snapshot={subscription} />;
 
   const userCard = (
     <section className="rounded-card bg-card-bg p-6 shadow-card">
@@ -49,6 +54,7 @@ export default async function MyAccountPage() {
     return (
       <div className="space-y-6">
         {userCard}
+        {billingPanel}
         <section className="rounded-card bg-card-bg p-6">
           <p className="text-sm text-body">
             Nenhuma loja vinculada à sua conta. Conecte uma loja para começar.
@@ -70,6 +76,7 @@ export default async function MyAccountPage() {
     return (
       <div className="space-y-6">
         {userCard}
+        {billingPanel}
         <section className="rounded-card bg-card-bg p-6 text-heading">
           Não foi possível carregar os dados da loja.
         </section>
@@ -96,6 +103,7 @@ export default async function MyAccountPage() {
   return (
     <div className="space-y-6">
       {userCard}
+      {billingPanel}
 
       <section className="rounded-card bg-card-bg p-6 shadow-card md:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
