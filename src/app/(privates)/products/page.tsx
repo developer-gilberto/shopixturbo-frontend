@@ -8,11 +8,13 @@ import { ProductSearchForm } from '@/components/products/product-search-form';
 import { ProductSelectAllCheckbox } from '@/components/products/product-select-all-checkbox';
 import { ProductSelectCheckbox } from '@/components/products/product-select-checkbox';
 import { ProductSelectionProvider } from '@/components/products/product-selection-provider';
+import { SubscriptionBlocked } from '@/components/subscription/subscription-blocked';
 import { ConnectShopeeButton } from '@/components/ui/connect-shopee-button';
 import { CopyText } from '@/components/ui/copy-text';
 import { Notice } from '@/components/ui/notice';
 import { verifySession } from '@/lib/dal';
 import { getShopIdFromCookie, getTokenFromCookie } from '@/lib/session';
+import { getSubscriptionSnapshot } from '@/lib/subscription-data';
 
 interface Product {
   id: string;
@@ -317,6 +319,17 @@ export default async function Products({
   ];
 
   const { user } = await verifySession();
+
+  const subscription = await getSubscriptionSnapshot();
+  if (!subscription.has_access) {
+    return (
+      <SubscriptionBlocked
+        snapshot={subscription}
+        title="Catálogo de produtos bloqueado"
+      />
+    );
+  }
+
   const token = await getTokenFromCookie();
   const shopId = user.shop?.id ?? (await getShopIdFromCookie());
 

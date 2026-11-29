@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { verifySession } from '@/lib/dal';
 import { getShopIdFromCookie } from '@/lib/session';
+import { checkSubscriptionForAction } from '@/lib/subscription-guard';
 
 export interface UpdateProductCostState {
   error?: string;
@@ -29,6 +30,11 @@ export async function syncProducts(
   _formData: FormData,
 ): Promise<SyncProductsState> {
   const { user } = await verifySession();
+  const subscriptionError = await checkSubscriptionForAction();
+  if (subscriptionError) {
+    return { error: subscriptionError };
+  }
+
   const shopId = user.shop?.id ?? (await getShopIdFromCookie());
 
   if (!shopId) {
@@ -88,6 +94,10 @@ export async function updateProductCost(
   formData: FormData,
 ): Promise<UpdateProductCostState> {
   await verifySession();
+  const subscriptionError = await checkSubscriptionForAction();
+  if (subscriptionError) {
+    return { error: subscriptionError };
+  }
 
   const externalIds = formData
     .getAll('external_id')

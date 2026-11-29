@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { OrderIdSearchForm } from '@/components/orders/order-id-search-form';
 import { OrderSearchForm } from '@/components/orders/order-search-form';
 import { OrdersContent } from '@/components/orders/orders-content';
+import { SubscriptionBlocked } from '@/components/subscription/subscription-blocked';
 import { ConnectShopeeButton } from '@/components/ui/connect-shopee-button';
 import {
   DEFAULT_INTERVAL_DAYS,
@@ -11,6 +12,7 @@ import {
 } from '@/components/ui/order-status-options';
 import { verifySession } from '@/lib/dal';
 import { getShopIdFromCookie } from '@/lib/session';
+import { getSubscriptionSnapshot } from '@/lib/subscription-data';
 
 export default async function Orders({
   searchParams,
@@ -56,6 +58,17 @@ export default async function Orders({
   }
 
   const { user } = await verifySession();
+
+  const subscription = await getSubscriptionSnapshot();
+  if (!subscription.has_access) {
+    return (
+      <SubscriptionBlocked
+        snapshot={subscription}
+        title="Consulta de pedidos bloqueada"
+      />
+    );
+  }
+
   const shopId = user.shop?.id ?? (await getShopIdFromCookie());
 
   const searchCards = (

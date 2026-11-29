@@ -145,6 +145,20 @@ export async function fetchOrdersData(params: {
   });
 
   if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as {
+      error?: string;
+      message?: string;
+    } | null;
+
+    if (res.status === 403 && body?.error === 'SUBSCRIPTION_INACTIVE') {
+      const message = body.message ?? 'Assinatura inativa.';
+      return {
+        searchedOrders: null,
+        orderSearchError: message,
+        report: { status: 'error', message },
+      };
+    }
+
     if (res.status === 401 || res.status === 403) {
       if (typeof window !== 'undefined') {
         window.location.assign('/');

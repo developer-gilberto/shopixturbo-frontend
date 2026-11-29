@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { verifySession } from '@/lib/dal';
 import { storeShopId } from '@/lib/session';
+import { checkSubscriptionForAction } from '@/lib/subscription-guard';
 
 export interface ConnectShopFormState {
   generalError?: string;
@@ -20,6 +21,10 @@ export async function processShopeeCallback(
   formData: FormData,
 ): Promise<ProcessShopeeCallbackState> {
   await verifySession();
+  const subscriptionError = await checkSubscriptionForAction();
+  if (subscriptionError) {
+    return { error: subscriptionError };
+  }
 
   const code = String(formData.get('code') ?? '');
   const shopId = String(formData.get('shop_id') ?? '');
@@ -61,6 +66,10 @@ export async function connectShop(
   _formData: FormData,
 ): Promise<ConnectShopFormState> {
   await verifySession();
+  const subscriptionError = await checkSubscriptionForAction();
+  if (subscriptionError) {
+    return { generalError: subscriptionError };
+  }
 
   if (!BACKEND_URL) {
     throw new Error('BACKEND_URL não configurada');

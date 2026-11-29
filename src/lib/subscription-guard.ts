@@ -32,3 +32,19 @@ export async function requireActiveSubscription(): Promise<void> {
     );
   }
 }
+
+/**
+ * Variante para Server Actions que retornam `{ error }` em vez de lançar.
+ * Chamada sempre depois de `verifySession()`.
+ */
+export async function checkSubscriptionForAction(): Promise<string | null> {
+  try {
+    await requireActiveSubscription();
+    return null;
+  } catch (error) {
+    if (isSubscriptionInactiveError(error)) {
+      return error.message;
+    }
+    throw error;
+  }
+}

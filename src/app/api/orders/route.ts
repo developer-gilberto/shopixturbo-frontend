@@ -16,6 +16,8 @@ import {
   getTokenFromCookie,
   verifyAuthToken,
 } from '@/lib/session';
+import { getSubscriptionBlockMessage } from '@/lib/subscription';
+import { getSubscriptionSnapshot } from '@/lib/subscription-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -152,6 +154,18 @@ export async function GET(request: NextRequest): Promise<Response> {
 
     if (!user || !token) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Nenhum dado da Shopee é consultado enquanto a assinatura não estiver ativa.
+    const subscription = await getSubscriptionSnapshot();
+    if (!subscription.has_access) {
+      return Response.json(
+        {
+          error: 'SUBSCRIPTION_INACTIVE',
+          message: getSubscriptionBlockMessage(subscription),
+        },
+        { status: 403 },
+      );
     }
 
     const shopId = user.shop?.id ?? (await getShopIdFromCookie());
