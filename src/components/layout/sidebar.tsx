@@ -25,10 +25,7 @@ const NAV_LINKS = [
   { href: '/my-account', label: 'Minha conta', Icon: HiOutlineUser },
 ];
 
-const PLACEHOLDER_TABS = [
-  { label: 'Assinatura', Icon: HiOutlineCreditCard },
-  { label: 'Suporte', Icon: MdOutlineSupportAgent },
-];
+const PLACEHOLDER_TABS = [{ label: 'Suporte', Icon: MdOutlineSupportAgent }];
 
 export function Sidebar({ open, onClose, hasStore }: SidebarProps) {
   const pathname = usePathname();
@@ -76,6 +73,14 @@ export function Sidebar({ open, onClose, hasStore }: SidebarProps) {
               </Link>
             );
           })}
+          <Link
+            href="/my-account#subscription"
+            onClick={onClose}
+            className="flex items-center gap-2 rounded-btn-input p-2 text-body hover:bg-btn-muted"
+          >
+            <HiOutlineCreditCard className="text-xl" />
+            Assinatura
+          </Link>
           {PLACEHOLDER_TABS.map(({ label, Icon }) => (
             <div
               key={label}

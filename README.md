@@ -33,6 +33,7 @@ Ao reportar, inclua:
 - [Rotas e Navegação](#rotas-e-navegação)
 - [API Interna](#api-interna)
 - [Autenticação e Proteção de Rotas](#autenticação-e-proteção-de-rotas)
+- [Assinatura (Stripe)](#assinatura-stripe)
 - [Integração com o Backend](#integração-com-o-backend)
 - [Tema e Design Tokens](#tema-e-design-tokens)
 - [Testes](#testes)
@@ -245,10 +246,10 @@ Na rota `/`, a presença dos parâmetros `?code=` e `?shop_id=` dispara o fluxo 
 
 | Rota          | Descrição                                                                                 | Auth |
 | ------------- | ----------------------------------------------------------------------------------------- | ---- |
-| `/dashboard`  | Resumo financeiro, gráfico de custos, ranking de produtos e relatório imprimível          | Sim  |
-| `/products`   | Catálogo com busca, sincronização e cadastro de custo/impostos (individual e em lote)     | Sim  |
-| `/orders`     | Pedidos com busca por ID, filtros por status/período, tabela completa e cards no mobile   | Sim  |
-| `/my-account` | Dados do usuário e da loja conectada + conexão à Shopee                                   | Sim  |
+| `/dashboard`  | Resumo financeiro, gráfico de custos, ranking de produtos e relatório imprimível (requer assinatura ativa) | Sim |
+| `/products`   | Catálogo com busca, sincronização e cadastro de custo/impostos (requer assinatura ativa)  | Sim  |
+| `/orders`     | Pedidos com busca por ID, filtros por status/período, tabela completa e cards no mobile (requer assinatura ativa) | Sim |
+| `/my-account` | Dados do usuário, loja conectada e gestão da assinatura (sempre acessível)                | Sim  |
 
 ### Proteção de Rotas (Middleware)
 
@@ -267,9 +268,25 @@ Haverá também a verificação em camada de Server Component (DAL), descrita na
 
 Usado pelo DAL quando `verifySession()` encontra um cookie ausente, inválido ou expirado. Remove `user_auth_token` e `shop_id` e redireciona para `/`, evitando um loop entre o proxy (que vê o cookie e manda para `/dashboard`) e a página (que rejeita o token e volta para `/`).
 
+### `GET /api/subscription/status`
+
+Usado pelo `CheckoutStatus` após o retorno do Stripe. Valida a sessão e consulta `GET /subscriptions/me` no backend; resposta `Cache-Control: no-store`. Em caso de falha do backend, retorna o estado inativo (fail closed) para não liberar acesso indevidamente.
+
+```json
+{
+  "status": "TRIALING",
+  "plan": "monthly",
+  "current_period_end": "2026-12-28T12:00:00.000Z",
+  "cancel_at_period_end": false,
+  "trial_end": "2026-12-05T12:00:00.000Z",
+  "has_access": true,
+  "unavailable": false
+}
+```
+
 ### `GET /api/orders`
 
-Endpoint interno consumido pelo componente **client-side** da página de pedidos (`OrdersContent`). Ele autentica o usuário, consulta o backend e enriquece a resposta com as imagens dos produtos.
+Endpoint interno consumido pelo componente **client-side** da página de pedidos (`OrdersContent`). Retorna `403 { "error": "SUBSCRIPTION_INACTIVE", "message": "..." }` sem consultar a Shopee quando a assinatura não está ativa. Ele autentica o usuário, consulta o backend e enriquece a resposta com as imagens dos produtos.
 
 | Query Param     | Tipo   | Padrão           | Descrição                                          |
 | --------------- | ------ | ---------------- | -------------------------------------------------- |
@@ -321,6 +338,35 @@ Fluxo:
 ### Mensagem de Sucesso no Registro
 
 Ao registrar um usuário (`POST /auth/signup`), o backend retorna uma mensagem de sucesso exibida na página `/signup`, orientando o usuário a verificar a **caixa de entrada** e, caso não encontre o e-mail, a caixa de **spam**. O frontend mantém uma mensagem padrão equivalente como *fallback* em `src/actions/auth.ts` (`signUp`) para quando o backend não retorna `message`.
+
+---
+
+## Assinatura (Stripe)
+
+A assinatura é **obrigatória** e o **backend é a fonte da verdade**. Nenhuma chave secreta do Stripe é usada ou armazenada neste repositório: o frontend apenas chama os endpoints do backend e redireciona para as URLs hospedadas pelo Stripe. O webhook é processado integralmente no backend.
+
+- **Status que liberam acesso:** `ACTIVE` e `TRIALING` (7 dias de teste gratuito no Checkout).
+- **Status que bloqueiam:** `PAST_DUE`, `CANCELED`, `UNPAID`, `INCOMPLETE`, `INCOMPLETE_EXPIRED`, `PAUSED` e `NONE`.
+- **Falha ao consultar o backend:** acesso permanece bloqueado (fail closed).
+
+Fluxo:
+
+1. O login sempre direciona para `/dashboard`.
+2. Com assinatura ativa, dashboard, produtos e pedidos funcionam normalmente.
+3. Sem assinatura ativa, essas páginas exibem bloqueio **inline** (sem redirect para `/subscribe`) e nenhum dado da Shopee é consultado — nem nas páginas, nem nas Server Actions de mutação, nem em `/api/orders`.
+4. `/my-account` permanece acessível para dados básicos e para o painel `#subscription`.
+5. `startCheckout` e `openBillingPortal` (`src/actions/billing.ts`) chamam o backend e redirecionam para o Checkout hospedado / Customer Portal.
+6. O Checkout retorna para `/dashboard?checkout=success&session_id=...`; o `CheckoutStatus` faz polling em `/api/subscription/status` e atualiza a página quando o backend confirma o pagamento.
+
+Endpoints do backend consumidos (todos com `Authorization: Bearer <token>`):
+
+| Finalidade                  | Endpoint                                 | Método |
+| --------------------------- | ---------------------------------------- | ------ |
+| Consultar status            | `GET /subscriptions/me`                  | GET    |
+| Iniciar Checkout            | `POST /subscriptions/checkout-session`   | POST   |
+| Abrir Customer Portal       | `POST /subscriptions/portal-session`     | POST   |
+
+O backend precisa das variáveis `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_MONTHLY`, `STRIPE_TRIAL_DAYS` e `FRONTEND_URL`. Nenhuma variável `NEXT_PUBLIC_*` é necessária no frontend.
 
 ---
 
