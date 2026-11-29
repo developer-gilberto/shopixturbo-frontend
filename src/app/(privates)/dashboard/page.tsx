@@ -7,6 +7,7 @@ import { HiOutlineCube } from 'react-icons/hi';
 import { LiaFileInvoiceDollarSolid } from 'react-icons/lia';
 import { LuClipboardList } from 'react-icons/lu';
 import { TbDatabaseDollar } from 'react-icons/tb';
+import { SubscriptionBlocked } from '@/components/subscription/subscription-blocked';
 import { ConnectShopeeButton } from '@/components/ui/connect-shopee-button';
 import { CopyText } from '@/components/ui/copy-text';
 import { ORDER_STATUSES } from '@/components/ui/order-status-options';
@@ -15,6 +16,7 @@ import { PrintReportButton } from '@/components/ui/print-report-button';
 import { verifySession } from '@/lib/dal';
 import { generateReportText } from '@/lib/report-text';
 import { getShopIdFromCookie, getTokenFromCookie } from '@/lib/session';
+import { getSubscriptionSnapshot } from '@/lib/subscription-data';
 
 interface OrderItem {
   item_id: number;
@@ -184,6 +186,13 @@ export default async function Dashboard({
   const orderStatus = DEFAULT_ORDER_STATUS;
 
   const { user } = await verifySession();
+
+  // O bloqueio acontece antes de qualquer consulta à Shopee.
+  const subscription = await getSubscriptionSnapshot();
+  if (!subscription.has_access) {
+    return <SubscriptionBlocked snapshot={subscription} />;
+  }
+
   const token = await getTokenFromCookie();
   const shopId = user.shop?.id ?? (await getShopIdFromCookie());
 
