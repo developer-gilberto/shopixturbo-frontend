@@ -156,12 +156,28 @@ export default async function Dashboard({
   searchParams: Promise<{
     interval_days?: string | string[];
     order_status?: string | string[];
+    checkout?: string | string[];
+    session_id?: string | string[];
   }>;
 }) {
   const params = await searchParams;
 
-  if (Object.keys(params).length > 0) {
-    redirect('/dashboard');
+  // Os parâmetros do Stripe precisam chegar ao CheckoutStatus (no layout),
+  // que faz o polling até o backend confirmar a assinatura.
+  const firstValue = (value?: string | string[]) =>
+    Array.isArray(value) ? value[0] : value;
+  const checkout = firstValue(params.checkout);
+  const sessionId = firstValue(params.session_id);
+  const hasLegacyParams = Object.keys(params).some(
+    (key) => key !== 'checkout' && key !== 'session_id',
+  );
+
+  if (hasLegacyParams) {
+    const checkoutQuery = new URLSearchParams();
+    if (checkout) checkoutQuery.set('checkout', checkout);
+    if (sessionId) checkoutQuery.set('session_id', sessionId);
+    const query = checkoutQuery.toString();
+    redirect(query ? `/dashboard?${query}` : '/dashboard');
   }
 
   const intervalDays = DEFAULT_INTERVAL_DAYS;
