@@ -107,6 +107,7 @@ shopixturbo-frontend/
 │   │   ├── products.ts            # syncProducts, updateProductCost
 │   │   └── shopee.ts              # connectShop, processShopeeCallback
 │   ├── app/                       # Rotas (App Router)
+│   │   ├── api/auth/logout/       # Limpa cookies inválidos/expirados e volta ao login
 │   │   ├── api/orders/route.ts    # API interna de pedidos (client-side)
 │   │   ├── (privates)/            # Rotas autenticadas
 │   │   │   ├── dashboard/         # Painel com relatório e rankings
@@ -261,6 +262,10 @@ Haverá também a verificação em camada de Server Component (DAL), descrita na
 ---
 
 ## API Interna
+
+### `GET /api/auth/logout`
+
+Usado pelo DAL quando `verifySession()` encontra um cookie ausente, inválido ou expirado. Remove `user_auth_token` e `shop_id` e redireciona para `/`, evitando um loop entre o proxy (que vê o cookie e manda para `/dashboard`) e a página (que rejeita o token e volta para `/`).
 
 ### `GET /api/orders`
 

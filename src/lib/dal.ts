@@ -14,7 +14,9 @@ export const verifySession = cache(async () => {
   const user = await verifyAuthToken(token);
 
   if (!user) {
-    redirect('/');
+    // Limpa cookies inválidos/expirados antes de voltar ao login para não
+    // entrar em loop com o proxy, que redireciona usuários "autenticados" para /dashboard.
+    redirect('/api/auth/logout');
   }
 
   return { isAuth: true, user } as const;
