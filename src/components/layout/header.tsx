@@ -13,6 +13,7 @@ import { Logo } from '../ui/logo';
 interface HeaderProps {
   onToggle?: () => void;
   hasStore?: boolean;
+  hasActiveSubscription?: boolean;
   shopLogo?: string | null;
 }
 
@@ -25,6 +26,7 @@ const MENU_ITEMS: Array<{
 export function Header({
   onToggle,
   hasStore = true,
+  hasActiveSubscription = true,
   shopLogo = null,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -116,7 +118,9 @@ export function Header({
                     >
                       <Icon className="text-lg text-label" />
                       {label}
-                      {!hasStore && href === '/my-account' ? (
+                      {hasActiveSubscription &&
+                      !hasStore &&
+                      href === '/my-account' ? (
                         <span className="relative ml-auto flex h-2.5 w-2.5">
                           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary-base opacity-75" />
                           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary-base" />

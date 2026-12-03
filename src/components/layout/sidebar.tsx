@@ -16,6 +16,7 @@ interface SidebarProps {
   open: boolean;
   onClose: () => void;
   hasStore: boolean;
+  hasActiveSubscription: boolean;
 }
 
 const NAV_LINKS = [
@@ -28,7 +29,12 @@ const NAV_LINKS = [
 
 const PLACEHOLDER_TABS = [{ label: 'Suporte', Icon: MdOutlineSupportAgent }];
 
-export function Sidebar({ open, onClose, hasStore }: SidebarProps) {
+export function Sidebar({
+  open,
+  onClose,
+  hasStore,
+  hasActiveSubscription,
+}: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -50,7 +56,10 @@ export function Sidebar({ open, onClose, hasStore }: SidebarProps) {
           {NAV_LINKS.map(({ href, label, Icon }) => {
             const isActive =
               pathname === href || pathname.startsWith(`${href}/`);
-            const needsStore = href === '/my-account' && !hasStore;
+            const needsSubscription =
+              href === '/subscription' && !hasActiveSubscription;
+            const needsStore =
+              href === '/my-account' && hasActiveSubscription && !hasStore;
 
             return (
               <Link
@@ -65,7 +74,7 @@ export function Sidebar({ open, onClose, hasStore }: SidebarProps) {
               >
                 <Icon className="text-xl" />
                 {label}
-                {needsStore ? (
+                {needsSubscription || needsStore ? (
                   <span className="relative ml-auto flex h-2.5 w-2.5">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary-base opacity-75" />
                     <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary-base" />
