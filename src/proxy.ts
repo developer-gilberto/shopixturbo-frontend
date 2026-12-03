@@ -2,7 +2,13 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { AUTH_COOKIE } from '@/lib/session';
 
-const PRIVATE_PATHS = ['/dashboard', '/products', '/orders', '/my-account'];
+const PRIVATE_PATHS = [
+  '/dashboard',
+  '/products',
+  '/orders',
+  '/my-account',
+  '/subscription',
+];
 const PUBLIC_PATHS = ['/signup'];
 
 function matchesPath(pathname: string, route: string): boolean {

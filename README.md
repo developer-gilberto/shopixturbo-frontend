@@ -354,7 +354,7 @@ Fluxo:
 1. O login sempre direciona para `/dashboard`.
 2. Com assinatura ativa, dashboard, produtos e pedidos funcionam normalmente.
 3. Sem assinatura ativa, essas páginas exibem bloqueio **inline** (sem redirect para `/subscribe`) e nenhum dado da Shopee é consultado — nem nas páginas, nem nas Server Actions de mutação, nem em `/api/orders`.
-4. `/my-account` permanece acessível para dados básicos e para o painel `#subscription`.
+4. `/my-account` permanece acessível para dados básicos e para o painel `#subscription`. A aba **Assinatura** na sidebar abre a tela dedicada `/subscription`, também acessível com o plano inativo.
 5. `startCheckout` e `openBillingPortal` (`src/actions/billing.ts`) chamam o backend e redirecionam para o Checkout hospedado / Customer Portal.
 6. O Checkout retorna para `/dashboard?checkout=success&session_id=...`; o `CheckoutStatus` faz polling em `/api/subscription/status` e atualiza a página quando o backend confirma o pagamento.
 

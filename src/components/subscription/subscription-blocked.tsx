@@ -90,7 +90,7 @@ export function SubscriptionBlocked({
         </div>
 
         <Link
-          href="/my-account#subscription"
+          href="/subscription"
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-btn-input bg-primary-base px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover"
         >
           {snapshot.status === 'NONE'

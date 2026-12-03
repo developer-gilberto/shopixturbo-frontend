@@ -18,7 +18,7 @@ interface SubscriptionPanelProps {
   snapshot: SubscriptionSnapshot;
 }
 
-/** Painel de assinatura em /my-account, acessível mesmo com o plano inativo. */
+/** Painel de assinatura em /subscription e /my-account, acessível mesmo com o plano inativo. */
 export function SubscriptionPanel({ snapshot }: SubscriptionPanelProps) {
   const hasCustomer = snapshot.status !== 'NONE';
   const canCheckout =
