@@ -9,15 +9,19 @@ import {
 interface OrderSearchFormProps {
   defaultValue?: string;
   defaultIntervalDays?: string;
+  action?: string;
+  submitLabel?: string;
 }
 
 export function OrderSearchForm({
   defaultValue,
   defaultIntervalDays,
+  action = '/orders',
+  submitLabel = 'Buscar pedidos',
 }: OrderSearchFormProps) {
   return (
     <search>
-      <form action="/orders" method="get">
+      <form action={action} method="get">
         <label htmlFor="order-status-search" className="sr-only">
           Status dos pedidos
         </label>
@@ -54,7 +58,7 @@ export function OrderSearchForm({
             className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-btn-input bg-primary-base px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-primary-hover"
           >
             <FaMagnifyingGlass className="shrink-0" />
-            Buscar pedidos
+            {submitLabel}
           </button>
         </div>
       </form>

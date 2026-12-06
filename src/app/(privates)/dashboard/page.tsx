@@ -1,67 +1,31 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { FaExclamationTriangle, FaTrophy } from 'react-icons/fa';
+import { FaExclamationTriangle } from 'react-icons/fa';
 import { FaSackDollar } from 'react-icons/fa6';
-import { HiOutlineCube } from 'react-icons/hi';
 import { LiaFileInvoiceDollarSolid } from 'react-icons/lia';
 import { LuClipboardList } from 'react-icons/lu';
 import { TbDatabaseDollar } from 'react-icons/tb';
+import { OrderSearchForm } from '@/components/orders/order-search-form';
+import { OrdersList } from '@/components/orders/orders-list';
 import { SubscriptionBlocked } from '@/components/subscription/subscription-blocked';
 import { ConnectShopeeButton } from '@/components/ui/connect-shopee-button';
-import { CopyText } from '@/components/ui/copy-text';
-import { ORDER_STATUSES } from '@/components/ui/order-status-options';
+import {
+  INTERVAL_DAYS_OPTIONS,
+  ORDER_STATUSES,
+} from '@/components/ui/order-status-options';
 import { PlainReport } from '@/components/ui/plain-report';
 import { PrintReportButton } from '@/components/ui/print-report-button';
 import { verifySession } from '@/lib/dal';
+import type { Order, OrdersSummary } from '@/lib/orders-data';
+import { fetchProductImageMap } from '@/lib/product-images';
+import { buildProductRankings } from '@/lib/product-rankings';
+import {
+  DASHBOARD_DEFAULT_INTERVAL_DAYS,
+  DASHBOARD_DEFAULT_ORDER_STATUS,
+} from '@/lib/report-filters';
 import { generateReportText } from '@/lib/report-text';
 import { getShopIdFromCookie, getTokenFromCookie } from '@/lib/session';
 import { getSubscriptionSnapshot } from '@/lib/subscription-data';
-
-interface OrderItem {
-  item_id: number;
-  item_name: string;
-  sku: string | null;
-  quantity: number;
-  unit_price: number;
-  unit_cost: number;
-  unit_government_taxes: number;
-  total_government_taxes: number;
-  revenue: number;
-  total_cost: number;
-  net_profit: number;
-  is_matched_to_product: boolean;
-}
-
-interface Order {
-  order_sn: string;
-  payment_method: string;
-  total_amount: number;
-  shipping_paid_by_seller: number;
-  shopee_commission: number;
-  total_government_taxes: number;
-  items_cost: number;
-  total_cost: number;
-  net_profit_margin: number;
-  margin_percent: number;
-  has_partial_cost_data: boolean;
-  items_breakdown: OrderItem[];
-}
-
-interface OrdersSummary {
-  total_orders: number;
-  total_revenue: number;
-  total_shipping: number;
-  total_shopee_commission: number;
-  total_items_cost: number;
-  total_cost: number;
-  total_government_taxes: number;
-  total_net_profit: number;
-  overall_margin_percent: number;
-  orders_with_missing_cost_data: string[];
-  products_with_missing_cost_data: number[];
-  unmatched_item_skus: string[];
-}
 
 interface OrdersResponse {
   orders: Order[];
@@ -90,67 +54,13 @@ function formatPercent(value: number | null | undefined): string {
   return `${value.toFixed(1).replace('.', ',')}%`;
 }
 
-interface ProductRank {
-  item_id: number;
-  name: string;
-  sku: string | null;
-  quantity: number;
-  revenue: number;
-  net_profit: number;
-  image_url?: string;
-}
-
-function buildProductRankings(orders: Order[]) {
-  const byItem = new Map<number, ProductRank>();
-
-  for (const order of orders) {
-    for (const item of order.items_breakdown) {
-      const current = byItem.get(item.item_id) ?? {
-        item_id: item.item_id,
-        name: item.item_name,
-        sku: item.sku,
-        quantity: 0,
-        revenue: 0,
-        net_profit: 0,
-      };
-
-      current.quantity += item.quantity;
-      current.revenue += item.revenue;
-      current.net_profit += item.net_profit;
-
-      byItem.set(item.item_id, current);
-    }
-  }
-
-  const products = [...byItem.values()];
-
-  return {
-    topSelling: [...products]
-      .sort((a, b) => b.quantity - a.quantity)
-      .slice(0, 10),
-    topProfitable: [...products]
-      .sort((a, b) => b.net_profit - a.net_profit)
-      .slice(0, 10),
-  };
-}
-
-function marginPercent(rank: ProductRank): string {
-  return rank.revenue > 0
-    ? formatPercent((rank.net_profit / rank.revenue) * 100)
-    : formatPercent(0);
-}
-
-function unitValue(value: number, quantity: number): number {
-  return quantity > 0 ? value / quantity : 0;
-}
-
-function rankLabel(index: number): string {
-  return String(index + 1).padStart(2, '0');
-}
-
-const DEFAULT_ORDER_STATUS = 'SHIPPED';
-const DEFAULT_INTERVAL_DAYS = 15;
 const DEFAULT_PAGE_SIZE = 50;
+const DASHBOARD_PARAMS = new Set([
+  'checkout',
+  'session_id',
+  'order_status',
+  'interval_days',
+]);
 
 export default async function Dashboard({
   searchParams,
@@ -170,20 +80,35 @@ export default async function Dashboard({
     Array.isArray(value) ? value[0] : value;
   const checkout = firstValue(params.checkout);
   const sessionId = firstValue(params.session_id);
-  const hasLegacyParams = Object.keys(params).some(
-    (key) => key !== 'checkout' && key !== 'session_id',
+  const rawStatus = firstValue(params.order_status);
+  const rawInterval = firstValue(params.interval_days);
+
+  const hasUnknownParams = Object.keys(params).some(
+    (key) => !DASHBOARD_PARAMS.has(key),
   );
 
-  if (hasLegacyParams) {
-    const checkoutQuery = new URLSearchParams();
-    if (checkout) checkoutQuery.set('checkout', checkout);
-    if (sessionId) checkoutQuery.set('session_id', sessionId);
-    const query = checkoutQuery.toString();
-    redirect(query ? `/dashboard?${query}` : '/dashboard');
+  if (hasUnknownParams) {
+    const query = new URLSearchParams();
+    if (checkout) query.set('checkout', checkout);
+    if (sessionId) query.set('session_id', sessionId);
+    if (rawStatus) query.set('order_status', rawStatus);
+    if (rawInterval) query.set('interval_days', rawInterval);
+    const search = query.toString();
+    redirect(search ? `/dashboard?${search}` : '/dashboard');
   }
 
-  const intervalDays = DEFAULT_INTERVAL_DAYS;
-  const orderStatus = DEFAULT_ORDER_STATUS;
+  const requestedStatus =
+    typeof rawStatus === 'string' &&
+    ORDER_STATUSES.some(({ value }) => value === rawStatus)
+      ? rawStatus
+      : undefined;
+  const orderStatus = requestedStatus ?? DASHBOARD_DEFAULT_ORDER_STATUS;
+
+  const intervalDays =
+    typeof rawInterval === 'string' &&
+    INTERVAL_DAYS_OPTIONS.some(({ value }) => value === rawInterval)
+      ? rawInterval
+      : DASHBOARD_DEFAULT_INTERVAL_DAYS;
 
   const { user } = await verifySession();
 
@@ -215,6 +140,35 @@ export default async function Dashboard({
     );
   }
 
+  const statusLabel =
+    ORDER_STATUSES.find(({ value }) => value === orderStatus)?.label ??
+    orderStatus;
+  const intervalLabel =
+    INTERVAL_DAYS_OPTIONS.find(({ value }) => value === intervalDays)?.label ??
+    `${intervalDays} dias`;
+  const periodLabel =
+    intervalDays === '1' ? 'hoje' : `nos ${intervalLabel.toLowerCase()}`;
+
+  const filtersCard = (
+    <section className="rounded-card bg-card-bg p-6 shadow-card print:hidden">
+      <div className="mb-4">
+        <h2 className="text-sm font-bold uppercase tracking-widest text-label">
+          Filtrar dashboard
+        </h2>
+        <p className="mt-1 text-sm text-subtitle">
+          Escolha o status dos pedidos e o intervalo de dias para atualizar os
+          resultados.
+        </p>
+      </div>
+      <OrderSearchForm
+        defaultValue={orderStatus}
+        defaultIntervalDays={intervalDays}
+        action="/dashboard"
+        submitLabel="Aplicar filtros"
+      />
+    </section>
+  );
+
   let data: OrdersResponse;
 
   try {
@@ -226,15 +180,12 @@ export default async function Dashboard({
     });
 
     if (response.status === 404) {
-      const statusLabel =
-        ORDER_STATUSES.find(({ value }) => value === orderStatus)?.label ??
-        orderStatus;
       return (
         <div className="space-y-6">
+          {filtersCard}
           <section className="rounded-card bg-card-bg p-6 shadow-card">
             <p className="font-bold text-heading">
-              Nenhum pedido encontrado nos últimos {intervalDays} dias com o
-              status {statusLabel}.
+              Nenhum pedido encontrado {periodLabel} com o status {statusLabel}.
             </p>
           </section>
         </div>
@@ -249,6 +200,7 @@ export default async function Dashboard({
   } catch {
     return (
       <div className="space-y-6">
+        {filtersCard}
         <section className="rounded-card bg-card-bg p-6 shadow-card">
           <p className="font-bold text-heading">
             Não foi possível carregar os dados da dashboard.
@@ -262,78 +214,35 @@ export default async function Dashboard({
   const { orders, summary } = data;
   const { topSelling, topProfitable } = buildProductRankings(orders);
 
-  const rankedItemIds = [
-    ...new Set([...topSelling, ...topProfitable].map((item) => item.item_id)),
+  const orderItemIds = [
+    ...new Set(
+      orders.flatMap((order) =>
+        order.items_breakdown.map((item) => item.item_id),
+      ),
+    ),
   ];
 
-  const productImageByItemId = new Map<string, string>();
-
-  if (rankedItemIds.length > 0) {
-    const imageResults = await Promise.allSettled(
-      rankedItemIds.map((itemId) =>
-        fetch(
-          `${process.env.BACKEND_URL}/products/${shopId}?product_id=${encodeURIComponent(String(itemId))}`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            cache: 'no-store',
-          },
-        ).then(async (response) => {
-          if (!response.ok) return null;
-
-          const data = (await response.json()) as unknown;
-          const candidate = Array.isArray(data)
-            ? data[0]
-            : typeof data === 'object' && data !== null
-              ? ((data as Record<string, unknown>).product ?? data)
-              : null;
-
-          if (typeof candidate !== 'object' || candidate === null) {
-            return null;
-          }
-
-          const imageUrl = (candidate as { image_url?: unknown }).image_url;
-          return {
-            itemId: String(itemId),
-            imageUrl:
-              typeof imageUrl === 'string' && imageUrl !== '' ? imageUrl : null,
-          };
-        }),
-      ),
-    );
-
-    for (const result of imageResults) {
-      if (
-        result.status === 'fulfilled' &&
-        result.value?.imageUrl &&
-        !productImageByItemId.has(result.value.itemId)
-      ) {
-        productImageByItemId.set(result.value.itemId, result.value.imageUrl);
-      }
-    }
-  }
-
-  const topSellingWithImages = topSelling.map((item) => ({
-    ...item,
-    image_url: productImageByItemId.get(String(item.item_id)),
-  }));
-  const topProfitableWithImages = topProfitable.map((item) => ({
-    ...item,
-    image_url: productImageByItemId.get(String(item.item_id)),
-  }));
+  const productImageByItemId = Object.fromEntries(
+    await fetchProductImageMap({
+      shopId,
+      token,
+      itemIds: orderItemIds,
+    }),
+  );
 
   const reportText = generateReportText({
     shopName: user.shop?.name ?? 'Sem loja',
     marketplace: user.shop?.marketplace ?? 'shopee',
     userName: user.name,
-    intervalDays,
+    intervalDays: Number(intervalDays),
     totalOrders: summary.total_orders,
     totalRevenue: summary.total_revenue,
-    totalItemsCost: summary.total_items_cost,
+    totalItemsCost: summary.total_items_cost ?? 0,
     totalGovernmentTaxes: summary.total_government_taxes,
     totalShopeeCommission: summary.total_shopee_commission,
     totalShipping: summary.total_shipping,
-    totalCost: summary.total_cost,
-    totalNetProfit: summary.total_net_profit,
+    totalCost: summary.total_cost ?? 0,
+    totalNetProfit: summary.total_net_profit ?? 0,
     topSelling: topSelling[0] ?? null,
     topProfitable: topProfitable[0] ?? null,
     sellingRanking: topSelling.map((item) => ({
@@ -375,7 +284,9 @@ export default async function Dashboard({
     {
       label: 'Preço de Custo',
       value:
-        totalRevenue > 0 ? (summary.total_items_cost / totalRevenue) * 100 : 0,
+        totalRevenue > 0
+          ? ((summary.total_items_cost ?? 0) / totalRevenue) * 100
+          : 0,
       amount: formatBRL(summary.total_items_cost),
       color: 'var(--color-graphic-cost)',
     },
@@ -407,7 +318,9 @@ export default async function Dashboard({
     {
       label: 'Lucro Líquido',
       value:
-        totalRevenue > 0 ? (summary.total_net_profit / totalRevenue) * 100 : 0,
+        totalRevenue > 0
+          ? ((summary.total_net_profit ?? 0) / totalRevenue) * 100
+          : 0,
       amount: formatBRL(summary.total_net_profit),
       color: 'var(--color-graphic-profit)',
     },
@@ -466,7 +379,7 @@ export default async function Dashboard({
       label: 'Lucro Líquido',
       value: formatBRL(summary.total_net_profit),
       margin: formatPercent(summary.overall_margin_percent),
-      positive: summary.total_net_profit >= 0,
+      positive: (summary.total_net_profit ?? 0) >= 0,
       icon: <FaSackDollar className="text-3xl" />,
     },
   ];
@@ -478,6 +391,8 @@ export default async function Dashboard({
         <h1 className="text-2xl font-extrabold text-heading">Dashboard</h1>
         <PrintReportButton reportText={reportText} />
       </div>
+
+      {filtersCard}
 
       {showAlert ? (
         <div className="flex items-center justify-between gap-4 rounded-card bg-alert-bg border-l-4 border-l-primary-pressed p-4">
@@ -633,134 +548,11 @@ export default async function Dashboard({
         })}
       </div>
 
-      {/* Rankings */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Produtos Mais Vendidos */}
-        <section className="overflow-hidden rounded-card bg-card-bg shadow-card">
-          <div className="flex items-center justify-between font-extrabold uppercase border-b border-card-border p-6">
-            <h3 className="flex items-center gap-2 font-bold text-heading">
-              <FaTrophy className="text-primary-base" />
-              Produtos mais vendidos
-            </h3>
-            <span className="text-xs font-bold uppercase text-label">
-              Qtd Vendida
-            </span>
-          </div>
-          <div className="divide-y divide-card-border">
-            {topSellingWithImages.length === 0 ? (
-              <p className="p-6 text-sm text-subtitle">
-                Sem dados de vendas ainda.
-              </p>
-            ) : (
-              topSellingWithImages.map((product, index) => (
-                <div
-                  key={product.item_id}
-                  className="flex items-center justify-between p-4 transition-colors hover:bg-btn-muted"
-                >
-                  <div className="flex min-w-0 items-center gap-4">
-                    <span className="w-4 shrink-0 text-sm font-black text-subtitle">
-                      {rankLabel(index)}
-                    </span>
-                    {product.image_url ? (
-                      <Image
-                        src={product.image_url}
-                        alt={product.name}
-                        width={48}
-                        height={48}
-                        className="h-12 w-12 shrink-0 rounded-btn-input object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-btn-input bg-btn-muted">
-                        <HiOutlineCube className="h-6 w-6 text-subtitle" />
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="max-w-45 truncate text-sm font-bold text-body">
-                        {product.name}
-                      </p>
-                      <CopyText label="ID" value={String(product.item_id)} />
-                      <CopyText label="SKU" value={product.sku ?? '-'} />
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold text-heading">
-                      {formatNumber(product.quantity)} unid
-                    </p>
-                    <p className="text-[10px] font-bold text-profit">
-                      preço unid.{' '}
-                      {formatBRL(unitValue(product.revenue, product.quantity))}
-                    </p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* Produtos Mais Lucrativos */}
-        <section className="overflow-hidden rounded-card bg-card-bg shadow-card">
-          <div className="flex items-center justify-between font-extrabold uppercase border-b border-card-border p-6">
-            <h3 className="flex items-center gap-2 font-bold text-heading">
-              <FaSackDollar className="text-profit" />
-              Produtos mais lucrativos
-            </h3>
-            <span className="text-xs font-bold uppercase text-label">
-              Margem %
-            </span>
-          </div>
-          <div className="divide-y divide-card-border">
-            {topProfitableWithImages.length === 0 ? (
-              <p className="p-6 text-sm text-subtitle">
-                Sem dados de vendas ainda.
-              </p>
-            ) : (
-              topProfitableWithImages.map((product, index) => (
-                <div
-                  key={product.item_id}
-                  className="flex items-center justify-between p-4 transition-colors hover:bg-btn-muted"
-                >
-                  <div className="flex min-w-0 items-center gap-4">
-                    <span className="w-4 shrink-0 text-sm font-black text-subtitle">
-                      {rankLabel(index)}
-                    </span>
-                    {product.image_url ? (
-                      <Image
-                        src={product.image_url}
-                        alt={product.name}
-                        width={48}
-                        height={48}
-                        className="h-12 w-12 shrink-0 rounded-btn-input object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-btn-input bg-btn-muted">
-                        <HiOutlineCube className="h-6 w-6 text-subtitle" />
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="max-w-45 truncate text-sm font-bold text-body">
-                        {product.name}
-                      </p>
-                      <CopyText label="ID" value={String(product.item_id)} />
-                      <CopyText label="SKU" value={product.sku ?? '-'} />
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold text-profit">
-                      {marginPercent(product)} Margem
-                    </p>
-                    <p className="text-[10px] font-bold text-label">
-                      Lucro unid.{' '}
-                      {formatBRL(
-                        unitValue(product.net_profit, product.quantity),
-                      )}
-                    </p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      </div>
+      <OrdersList
+        orders={orders}
+        productImageByItemId={productImageByItemId}
+        orderStatus={orderStatus}
+      />
     </div>
   );
 }

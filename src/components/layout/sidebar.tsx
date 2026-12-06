@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { FaTrophy } from 'react-icons/fa';
 import {
   HiOutlineClipboardList,
   HiOutlineCreditCard,
@@ -23,6 +24,7 @@ const NAV_LINKS = [
   { href: '/dashboard', label: 'Dashboard', Icon: HiOutlineHome },
   { href: '/products', label: 'Produtos', Icon: HiOutlineCube },
   { href: '/orders', label: 'Pedidos', Icon: HiOutlineClipboardList },
+  { href: '/rankings', label: 'Rankings', Icon: FaTrophy },
   { href: '/my-account', label: 'Minha conta', Icon: HiOutlineUser },
   { href: '/subscription', label: 'Assinatura', Icon: HiOutlineCreditCard },
 ];

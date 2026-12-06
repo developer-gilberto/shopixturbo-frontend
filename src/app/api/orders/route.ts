@@ -11,6 +11,7 @@ import type {
   OrdersPagination,
   OrdersSummary,
 } from '@/lib/orders-data';
+import { fetchProductImageMap } from '@/lib/product-images';
 import {
   getShopIdFromCookie,
   getTokenFromCookie,
@@ -92,57 +93,16 @@ async function resolveProductImages(
   const uniqueItemIds = [
     ...new Set(
       orders.flatMap((order) =>
-        order.items_breakdown.map((item) => String(item.item_id)),
+        order.items_breakdown.map((item) => item.item_id),
       ),
     ),
   ];
 
-  if (uniqueItemIds.length === 0) {
-    return {};
-  }
-
-  const imageResults = await Promise.allSettled(
-    uniqueItemIds.map((itemId) =>
-      fetch(
-        `${BACKEND_URL}/products/${shopId}?product_id=${encodeURIComponent(itemId)}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store',
-        },
-      ).then(async (response) => {
-        if (!response.ok) return null;
-
-        const data = (await response.json()) as unknown;
-        const candidate = Array.isArray(data)
-          ? data[0]
-          : typeof data === 'object' && data !== null
-            ? ((data as Record<string, unknown>).product ?? data)
-            : null;
-
-        if (typeof candidate !== 'object' || candidate === null) {
-          return null;
-        }
-
-        const imageUrl = (candidate as { image_url?: unknown }).image_url;
-        return {
-          itemId,
-          imageUrl:
-            typeof imageUrl === 'string' && imageUrl !== '' ? imageUrl : null,
-        };
-      }),
-    ),
-  );
-
-  const productImageByItemId = new Map<string, string>();
-  for (const result of imageResults) {
-    if (
-      result.status === 'fulfilled' &&
-      result.value?.imageUrl &&
-      !productImageByItemId.has(result.value.itemId)
-    ) {
-      productImageByItemId.set(result.value.itemId, result.value.imageUrl);
-    }
-  }
+  const productImageByItemId = await fetchProductImageMap({
+    shopId,
+    token,
+    itemIds: uniqueItemIds,
+  });
 
   return Object.fromEntries(productImageByItemId);
 }

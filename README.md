@@ -67,10 +67,11 @@ O ShopixTurbo Frontend é uma interface web construída com Next.js (App Router)
 - **Landing Page e Login**: Página inicial com destaque das funcionalidades e formulário de login
 - **Autenticação**: Registro de usuário, login, verificação de e-mail e reenvio do e-mail de verificação
 - **Conexão com a Shopee**: Fluxo completo de autorização da loja (OAuth/Shopee), com redirecionamento ao finalizá-la
-- **Dashboard**: Cards de resumo dos pedidos, gráfico de visão geral de custos, ranking dos produtos mais vendidos e mais lucrativos e alertas de produtos sem custo cadastrado
+- **Dashboard**: Cards de resumo dos pedidos, filtros por status e período (padrão inicial: pedidos concluídos de hoje) com persistência da última seleção ao navegar entre páginas, gráfico de visão geral de custos, lista completa de pedidos e alertas de produtos sem custo cadastrado
+- **Rankings**: Página dedicada aos produtos mais vendidos e mais lucrativos, com filtros por status e período persistidos entre visitas
 - **Relatórios**: Geração de relatório em texto com impressão direta no navegador (`plain-report`) e envio por e-mail (`mailto`)
 - **Gestão de Produtos**: Busca por nome/SKU/ID, sincronização com a Shopee, seleção em massa e cadastro do preço de custo e impostos do governo (individual ou em lote)
-- **Gestão de Pedidos**: Busca por ID de pedido, filtro por status e período, tabela completa com quebra de custos e lucro por item (cards no mobile)
+- **Gestão de Pedidos**: Busca por ID de pedido, filtro por status e período com persistência da última seleção ao navegar entre páginas, tabela completa com quebra de custos e lucro por item (cards no mobile)
 - **Minha Conta**: Dados do usuário, informações da loja conectada e status da integração
 - **Tema Escuro**: Toggle manual de tema claro/escuro com persistência em `localStorage`
 - **Impressão**: Layout de impressão dedicado que exibe apenas o relatório em texto
@@ -111,10 +112,11 @@ shopixturbo-frontend/
 │   │   ├── api/auth/logout/       # Limpa cookies inválidos/expirados e volta ao login
 │   │   ├── api/orders/route.ts    # API interna de pedidos (client-side)
 │   │   ├── (privates)/            # Rotas autenticadas
-│   │   │   ├── dashboard/         # Painel com relatório e rankings
+│   │   │   ├── dashboard/         # Painel com relatório e lista de pedidos
 │   │   │   ├── my-account/        # Conta e loja conectada
 │   │   │   ├── orders/            # Pedidos (tabela/cards, busca e filtros)
 │   │   │   ├── products/          # Catálogo e gestão de custos
+│   │   │   ├── rankings/          # Produtos mais vendidos e mais lucrativos
 │   │   │   └── layout.tsx         # AppShell + verifySession
 │   │   ├── (publics)/             # Rotas públicas
 │   │   │   ├── signup/            # Registro de usuário
@@ -129,10 +131,13 @@ shopixturbo-frontend/
 │   │   ├── layout/                # app-shell, header, sidebar, footer...
 │   │   ├── orders/                # orders-content, busca, skeleton
 │   │   ├── products/              # modais de custo, seleção, busca
+│   │   ├── rankings/              # grid de produtos mais vendidos/lucrativos
 │   │   └── ui/                    # componentes de UI genéricos
 │   ├── lib/                       # Camada de dados e utilitários
 │   │   ├── dal.ts                 # verifySession (DAL)
 │   │   ├── orders-data.ts         # tipos e cache da API de pedidos
+│   │   ├── product-images.ts      # imagens dos produtos ranqueados
+│   │   ├── product-rankings.ts    # agregação dos rankings por produto
 │   │   ├── report-text.ts         # geração do relatório em texto
 │   │   └── session.ts             # cookies, JWT (jose) e verificação
 │   └── proxy.ts                   # Middleware (proteção de rotas)
@@ -246,17 +251,19 @@ Na rota `/`, a presença dos parâmetros `?code=` e `?shop_id=` dispara o fluxo 
 
 | Rota          | Descrição                                                                                 | Auth |
 | ------------- | ----------------------------------------------------------------------------------------- | ---- |
-| `/dashboard`  | Resumo financeiro, gráfico de custos, ranking de produtos e relatório imprimível (requer assinatura ativa) | Sim |
+| `/dashboard`  | Resumo financeiro com filtros por status/período (padrão: concluídos de hoje) persistidos entre visitas, gráfico de custos, lista de pedidos e relatório imprimível (requer assinatura ativa) | Sim |
 | `/products`   | Catálogo com busca, sincronização e cadastro de custo/impostos (requer assinatura ativa)  | Sim  |
-| `/orders`     | Pedidos com busca por ID, filtros por status/período, tabela completa e cards no mobile (requer assinatura ativa) | Sim |
+| `/orders`     | Pedidos com busca por ID, filtros por status/período persistidos entre visitas, tabela completa e cards no mobile (requer assinatura ativa) | Sim |
+| `/rankings`   | Produtos mais vendidos e mais lucrativos, com filtros por status/período persistidos entre visitas (requer assinatura ativa) | Sim |
 | `/my-account` | Dados do usuário, loja conectada e gestão da assinatura (sempre acessível)                | Sim  |
 
 ### Proteção de Rotas (Middleware)
 
 O arquivo `src/proxy.ts` é o middleware Next.js (`proxy` export). Ele:
 
-- Redireciona rotas **privadas** (`/dashboard`, `/products`, `/orders`, `/my-account`) sem o cookie de autenticação → `/`
+- Redireciona rotas **privadas** (`/dashboard`, `/products`, `/orders`, `/rankings`, `/my-account`) sem o cookie de autenticação → `/`
 - Redireciona usuários **autenticados** da `/` (e rotas públicas) → `/dashboard`, exceto durante o callback da Shopee
+- Nas rotas `/dashboard`, `/orders` e `/rankings`, garante `order_status` e `interval_days` na URL: reaplica os valores salvos em cookie (`dashboard_*`, `orders_*` e `rankings_*`) ou o padrão de primeiro acesso de cada página — concluídos de hoje em todas —, atualizando os cookies a cada nova seleção
 
 Haverá também a verificação em camada de Server Component (DAL), descrita na seção [Autenticação e Proteção de Rotas](#autenticação-e-proteção-de-rotas).
 
@@ -290,8 +297,8 @@ Endpoint interno consumido pelo componente **client-side** da página de pedidos
 
 | Query Param     | Tipo   | Padrão           | Descrição                                          |
 | --------------- | ------ | ---------------- | -------------------------------------------------- |
-| `order_status`  | string | `READY_TO_SHIP`  | Status dos pedidos (de `ORDER_STATUSES`)           |
-| `interval_days` | string | `15`             | Intervalo em dias a ser consultado                 |
+| `order_status`  | string | `COMPLETED`      | Status dos pedidos (de `ORDER_STATUSES`)           |
+| `interval_days` | string | `1`              | Intervalo em dias a ser consultado                 |
 | `order_id`      | string | -                | ID (order_sn) de um pedido específico para busca   |
 | `cursor`        | string | -                | Cursor da próxima página (de `pagination.next_cursor` do relatório) |
 

@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation';
 import { OrderIdSearchForm } from '@/components/orders/order-id-search-form';
 import { OrderSearchForm } from '@/components/orders/order-search-form';
 import { OrdersContent } from '@/components/orders/orders-content';
@@ -48,15 +47,6 @@ export default async function Orders({
     : params.order_id;
   const orderId = rawOrderId?.trim() || undefined;
 
-  if (
-    orderId === undefined &&
-    orderStatus === DEFAULT_ORDER_STATUS &&
-    intervalDays === DEFAULT_INTERVAL_DAYS &&
-    Object.keys(params).length > 0
-  ) {
-    redirect('/orders');
-  }
-
   const { user } = await verifySession();
 
   const subscription = await getSubscriptionSnapshot();
@@ -76,7 +66,7 @@ export default async function Orders({
       <section className="rounded-card bg-card-bg p-6 shadow-card">
         <div className="mb-4">
           <h2 className="text-sm font-bold uppercase tracking-widest text-label">
-            Buscar pedido
+            Buscar pedido pelo ID
           </h2>
           <p className="mt-1 text-sm text-subtitle">
             Encontre um pedido específico pelo ID.
@@ -88,7 +78,7 @@ export default async function Orders({
       <section className="rounded-card bg-card-bg p-6 shadow-card">
         <div className="mb-4">
           <h2 className="text-sm font-bold uppercase tracking-widest text-label">
-            Buscar pedidos
+            Filtrar pedidos
           </h2>
           <p className="mt-1 text-sm text-subtitle">
             Encontre seus pedidos pelo status e veja custos, impostos e lucro de

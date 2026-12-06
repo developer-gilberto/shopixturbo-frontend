@@ -83,7 +83,14 @@ export function generateReportText(input: ReportTextInput): string {
 
   const lines: string[] = [];
 
-  lines.push(`RELATÓRIO DOS ÚLTIMOS ${intervalDays} DIAS`);
+  const reportPeriodTitle =
+    intervalDays === 1 ? 'DE HOJE' : `DOS ÚLTIMOS ${intervalDays} DIAS`;
+  const periodSentenceStart =
+    intervalDays === 1 ? 'Hoje' : `Nos últimos ${intervalDays} dias`;
+  const periodSentenceReference =
+    intervalDays === 1 ? 'hoje' : `nos últimos ${intervalDays} dias`;
+
+  lines.push(`RELATÓRIO ${reportPeriodTitle}`);
   lines.push(`Loja: ${shopName}`);
   lines.push(`Marketplace: ${marketplace}`);
   lines.push(`Emitido por: ${userName}`);
@@ -92,7 +99,7 @@ export function generateReportText(input: ReportTextInput): string {
   lines.push('');
   lines.push('FATURAMENTO');
   lines.push(
-    `Nos últimos ${intervalDays} dias a loja ${shopName} realizou ${formatNumber(totalOrders)} vendas, faturando dentro desse período um total bruto de ${formatBRL(totalRevenue)}. Dessas ${formatNumber(totalOrders)} vendas, a loja teve um custo de ${formatBRL(totalItemsCost)} com o valor pago pelos produtos vendidos, mais ${formatBRL(totalGovernmentTaxes)} pagos de impostos, além da tarifa paga para o marketplace no valor de ${formatBRL(totalShopeeCommission)} e gastos com frete no valor de ${formatBRL(totalShipping)}. Concluímos então que a loja ${shopName} no período de ${intervalDays} dias realizou ${formatNumber(totalOrders)} vendas, faturou ${formatBRL(totalRevenue)}, teve um total de custos de ${formatBRL(totalCost)} e obteve um lucro líquido no valor de ${formatBRL(totalNetProfit)}.`,
+    `${periodSentenceStart} a loja ${shopName} realizou ${formatNumber(totalOrders)} vendas, faturando dentro desse período um total bruto de ${formatBRL(totalRevenue)}. Dessas ${formatNumber(totalOrders)} vendas, a loja teve um custo de ${formatBRL(totalItemsCost)} com o valor pago pelos produtos vendidos, mais ${formatBRL(totalGovernmentTaxes)} pagos de impostos, além da tarifa paga para o marketplace no valor de ${formatBRL(totalShopeeCommission)} e gastos com frete no valor de ${formatBRL(totalShipping)}. Concluímos então que a loja ${shopName} ${periodSentenceReference} realizou ${formatNumber(totalOrders)} vendas, faturou ${formatBRL(totalRevenue)}, teve um total de custos de ${formatBRL(totalCost)} e obteve um lucro líquido no valor de ${formatBRL(totalNetProfit)}.`,
   );
 
   lines.push('');
