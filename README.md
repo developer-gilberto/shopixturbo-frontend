@@ -390,11 +390,11 @@ O frontend se comunica com o ShopixTurbo Backend sempre com o token JWT no heade
 
 O relatório de custos e lucros (`/report/orders/:shop_id`) entrega, por pedido e por item:
 
-- **Resumo** (`summary`): receita total, frete, comissão da Shopee, custo de aquisição, impostos do governo, custo total, lucro líquido e margem geral
+- **Resumo** (`summary`): receita total, frete, tarifa Shopee (comissão + taxa de serviço), custo de aquisição, impostos do governo, custo total, lucro líquido e margem geral
 - **Preço de venda** (`unit_price`, `revenue`): obtido dos dados financeiros da Shopee
 - **Custo do produto** (`unit_cost`): preço de custo cadastrado no catálogo interno
 - **Impostos** (`unit_government_taxes`, `total_government_taxes`): impostos do governo calculados a partir do catálogo
-- **Tarifa Shopee** (`shopee_commission`): comissão da Shopee
+- **Tarifa Shopee** (`shopee_commission`): comissão da Shopee + taxa de serviço
 - **Frete** (`shipping_paid_by_seller`): frete pago pelo vendedor, calculado a partir dos dados financeiros
 - **Lucro líquido** (`net_profit_margin`) e **margem** (`margin_percent`): diferença entre receita e custo
 - **Flags de integridade**: `is_matched_to_product`, `has_partial_cost_data`, `orders_with_missing_cost_data`, `unmatched_item_skus`, `products_with_missing_cost_data`
