@@ -5,6 +5,7 @@ import { FaSackDollar } from 'react-icons/fa6';
 import { LiaFileInvoiceDollarSolid } from 'react-icons/lia';
 import { LuClipboardList } from 'react-icons/lu';
 import { TbDatabaseDollar } from 'react-icons/tb';
+import { DashboardPagination } from '@/components/orders/dashboard-pagination';
 import { OrderSearchForm } from '@/components/orders/order-search-form';
 import { OrdersList } from '@/components/orders/orders-list';
 import { SubscriptionBlocked } from '@/components/subscription/subscription-blocked';
@@ -16,7 +17,11 @@ import {
 import { PlainReport } from '@/components/ui/plain-report';
 import { PrintReportButton } from '@/components/ui/print-report-button';
 import { verifySession } from '@/lib/dal';
-import type { Order, OrdersSummary } from '@/lib/orders-data';
+import {
+  decodeCursorHistory,
+  encodeCursorHistory,
+} from '@/lib/dashboard-pagination';
+import type { Order, OrdersPagination, OrdersSummary } from '@/lib/orders-data';
 import { fetchProductImageMap } from '@/lib/product-images';
 import { buildProductRankings } from '@/lib/product-rankings';
 import {
@@ -30,6 +35,7 @@ import { getSubscriptionSnapshot } from '@/lib/subscription-data';
 interface OrdersResponse {
   orders: Order[];
   summary: OrdersSummary;
+  pagination: OrdersPagination;
 }
 
 const BRL = new Intl.NumberFormat('pt-BR', {
@@ -60,6 +66,8 @@ const DASHBOARD_PARAMS = new Set([
   'session_id',
   'order_status',
   'interval_days',
+  'cursor',
+  'history',
 ]);
 
 export default async function Dashboard({
@@ -70,6 +78,8 @@ export default async function Dashboard({
     order_status?: string | string[];
     checkout?: string | string[];
     session_id?: string | string[];
+    cursor?: string | string[];
+    history?: string | string[];
   }>;
 }) {
   const params = await searchParams;
@@ -82,6 +92,8 @@ export default async function Dashboard({
   const sessionId = firstValue(params.session_id);
   const rawStatus = firstValue(params.order_status);
   const rawInterval = firstValue(params.interval_days);
+  const rawCursor = firstValue(params.cursor);
+  const rawHistory = firstValue(params.history);
 
   const hasUnknownParams = Object.keys(params).some(
     (key) => !DASHBOARD_PARAMS.has(key),
@@ -93,6 +105,8 @@ export default async function Dashboard({
     if (sessionId) query.set('session_id', sessionId);
     if (rawStatus) query.set('order_status', rawStatus);
     if (rawInterval) query.set('interval_days', rawInterval);
+    if (rawCursor) query.set('cursor', rawCursor);
+    if (rawHistory) query.set('history', rawHistory);
     const search = query.toString();
     redirect(search ? `/dashboard?${search}` : '/dashboard');
   }
@@ -109,6 +123,22 @@ export default async function Dashboard({
     INTERVAL_DAYS_OPTIONS.some(({ value }) => value === rawInterval)
       ? rawInterval
       : DASHBOARD_DEFAULT_INTERVAL_DAYS;
+
+  const cursor = rawCursor || undefined;
+  // Cada item é o cursor usado para chegar a uma página anterior ('' = primeira).
+  const cursorHistory = decodeCursorHistory(rawHistory);
+
+  const buildPageHref = (page: { cursor?: string; history?: string[] }) => {
+    const query = new URLSearchParams({
+      order_status: orderStatus,
+      interval_days: intervalDays,
+    });
+    if (page.cursor) query.set('cursor', page.cursor);
+    if (page.history?.length) {
+      query.set('history', encodeCursorHistory(page.history));
+    }
+    return `/dashboard?${query.toString()}`;
+  };
 
   const { user } = await verifySession();
 
@@ -172,7 +202,8 @@ export default async function Dashboard({
   let data: OrdersResponse;
 
   try {
-    const url = `${process.env.BACKEND_URL}/report/orders/${shopId}?offset=0&page_size=${DEFAULT_PAGE_SIZE}&order_status=${orderStatus}&time_range_field=update_time&interval_days=${intervalDays}`;
+    const cursorParam = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    const url = `${process.env.BACKEND_URL}/report/orders/${shopId}?offset=0&page_size=${DEFAULT_PAGE_SIZE}&order_status=${orderStatus}&time_range_field=update_time&interval_days=${intervalDays}${cursorParam}`;
 
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
@@ -185,8 +216,18 @@ export default async function Dashboard({
           {filtersCard}
           <section className="rounded-card bg-card-bg p-6 shadow-card">
             <p className="font-bold text-heading">
-              Nenhum pedido encontrado {periodLabel} com o status {statusLabel}.
+              {cursor
+                ? 'Não há mais pedidos nesta sequência.'
+                : `Nenhum pedido encontrado ${periodLabel} com o status ${statusLabel}.`}
             </p>
+            {cursor ? (
+              <Link
+                href={buildPageHref({})}
+                className="mt-2 inline-block text-sm font-bold text-primary-base hover:underline"
+              >
+                Voltar à primeira página
+              </Link>
+            ) : null}
           </section>
         </div>
       );
@@ -211,7 +252,7 @@ export default async function Dashboard({
     );
   }
 
-  const { orders, summary } = data;
+  const { orders, summary, pagination } = data;
   const { topSelling, topProfitable } = buildProductRankings(orders);
 
   const orderItemIds = [
@@ -552,6 +593,25 @@ export default async function Dashboard({
         orders={orders}
         productImageByItemId={productImageByItemId}
         orderStatus={orderStatus}
+      />
+
+      <DashboardPagination
+        previousHref={
+          cursorHistory.length > 0
+            ? buildPageHref({
+                cursor: cursorHistory[cursorHistory.length - 1] || undefined,
+                history: cursorHistory.slice(0, -1),
+              })
+            : null
+        }
+        nextHref={
+          pagination.more && pagination.next_cursor
+            ? buildPageHref({
+                cursor: pagination.next_cursor,
+                history: [...cursorHistory, cursor ?? ''],
+              })
+            : null
+        }
       />
     </div>
   );
