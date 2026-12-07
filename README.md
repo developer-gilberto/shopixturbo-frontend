@@ -298,7 +298,7 @@ Endpoint interno consumido pelo componente **client-side** da página de pedidos
 | Query Param     | Tipo   | Padrão           | Descrição                                          |
 | --------------- | ------ | ---------------- | -------------------------------------------------- |
 | `order_status`  | string | `COMPLETED`      | Status dos pedidos (de `ORDER_STATUSES`)           |
-| `interval_days` | string | `1`              | Intervalo em dias a ser consultado                 |
+| `interval_days` | string | `1`              | Intervalo em dias a ser consultado (`1`, `7`, `15` ou `30`). Para `30`, o backend consulta a Shopee em duas janelas de 15 dias |
 | `order_id`      | string | -                | ID (order_sn) de um pedido específico para busca   |
 | `cursor`        | string | -                | Cursor da próxima página (de `pagination.next_cursor` do relatório) |
 

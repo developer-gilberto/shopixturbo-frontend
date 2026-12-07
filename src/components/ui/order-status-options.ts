@@ -15,6 +15,7 @@ export const INTERVAL_DAYS_OPTIONS: { value: string; label: string }[] = [
   { value: '1', label: 'Hoje' },
   { value: '7', label: 'Últimos 7 dias' },
   { value: '15', label: 'Últimos 15 dias' },
+  { value: '30', label: 'Últimos 30 dias' },
 ];
 
 export const DEFAULT_INTERVAL_DAYS = '1';
