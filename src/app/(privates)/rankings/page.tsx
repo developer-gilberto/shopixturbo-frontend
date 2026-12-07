@@ -7,23 +7,14 @@ import {
   ORDER_STATUSES,
 } from '@/components/ui/order-status-options';
 import { verifySession } from '@/lib/dal';
+import { fetchOrdersTotals } from '@/lib/orders-totals';
 import { fetchProductImageMap } from '@/lib/product-images';
-import {
-  buildProductRankings,
-  type RankableOrder,
-} from '@/lib/product-rankings';
 import {
   RANKINGS_DEFAULT_INTERVAL_DAYS,
   RANKINGS_DEFAULT_ORDER_STATUS,
 } from '@/lib/report-filters';
 import { getShopIdFromCookie, getTokenFromCookie } from '@/lib/session';
 import { getSubscriptionSnapshot } from '@/lib/subscription-data';
-
-const DEFAULT_PAGE_SIZE = 50;
-
-interface ReportResponse {
-  orders: RankableOrder[];
-}
 
 export default async function Rankings({
   searchParams,
@@ -116,60 +107,53 @@ export default async function Rankings({
     );
   }
 
-  let orders: RankableOrder[];
+  const renderMessage = (title: string, detail?: string | null) => (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4 print:hidden">
+        <h1 className="text-2xl font-extrabold text-heading">
+          Rankings de produtos
+        </h1>
+      </div>
+      {filtersCard}
+      <section className="rounded-card bg-card-bg p-6 shadow-card">
+        <p className="font-bold text-heading">{title}</p>
+        {detail ? <p className="mt-2 text-sm text-body">{detail}</p> : null}
+      </section>
+    </div>
+  );
+
+  let totals: Awaited<ReturnType<typeof fetchOrdersTotals>>;
 
   try {
-    const url = `${process.env.BACKEND_URL}/report/orders/${shopId}?offset=0&page_size=${DEFAULT_PAGE_SIZE}&order_status=${orderStatus}&time_range_field=update_time&interval_days=${intervalDays}`;
-
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
+    totals = await fetchOrdersTotals({
+      shopId,
+      token,
+      orderStatus,
+      intervalDays,
     });
-
-    if (response.status === 404) {
-      return (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between gap-4 print:hidden">
-            <h1 className="text-2xl font-extrabold text-heading">
-              Rankings de produtos
-            </h1>
-          </div>
-          {filtersCard}
-          <section className="rounded-card bg-card-bg p-6 shadow-card">
-            <p className="font-bold text-heading">
-              Nenhum pedido encontrado {periodLabel} com o status {statusLabel}.
-            </p>
-          </section>
-        </div>
-      );
-    }
-
-    if (!response.ok) {
-      throw new Error(`Falha ao buscar pedidos da loja (${response.status})`);
-    }
-
-    const data = (await response.json()) as ReportResponse;
-    orders = data.orders;
   } catch {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between gap-4 print:hidden">
-          <h1 className="text-2xl font-extrabold text-heading">
-            Rankings de produtos
-          </h1>
-        </div>
-        {filtersCard}
-        <section className="rounded-card bg-card-bg p-6 shadow-card">
-          <p className="font-bold text-heading">
-            Não foi possível carregar os rankings.
-          </p>
-          <p className="mt-2 text-sm text-body">Tente novamente mais tarde.</p>
-        </section>
-      </div>
+    return renderMessage(
+      'Não foi possível carregar os rankings.',
+      'Tente novamente mais tarde.',
     );
   }
 
-  const { topSelling, topProfitable } = buildProductRankings(orders);
+  if (!totals.ok) {
+    return renderMessage(
+      'Não foi possível carregar os rankings.',
+      totals.status === 400 && totals.message
+        ? totals.message
+        : 'Tente novamente mais tarde.',
+    );
+  }
+
+  if (totals.data.summary.total_orders === 0) {
+    return renderMessage(
+      `Nenhum pedido encontrado ${periodLabel} com o status ${statusLabel}.`,
+    );
+  }
+
+  const { topSelling, topProfitable } = totals.data.product_rankings;
 
   const rankedItemIds = [
     ...new Set([...topSelling, ...topProfitable].map((item) => item.item_id)),

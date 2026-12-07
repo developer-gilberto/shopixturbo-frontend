@@ -9,8 +9,8 @@ import type {
   Order,
   OrdersApiResponse,
   OrdersPagination,
-  OrdersSummary,
 } from '@/lib/orders-data';
+import { fetchOrdersTotals } from '@/lib/orders-totals';
 import { fetchProductImageMap } from '@/lib/product-images';
 import {
   getShopIdFromCookie,
@@ -166,10 +166,13 @@ export async function GET(request: NextRequest): Promise<Response> {
     try {
       const reportUrl = `${BACKEND_URL}/report/orders/${shopId}?offset=0&page_size=${DEFAULT_PAGE_SIZE}&order_status=${orderStatus}&time_range_field=${TIME_RANGE_FIELD}&interval_days=${intervalDays}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
 
-      const reportResponse = await fetch(reportUrl, {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: 'no-store',
-      });
+      const [reportResponse, totals] = await Promise.all([
+        fetch(reportUrl, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        }),
+        fetchOrdersTotals({ shopId, token, orderStatus, intervalDays }),
+      ]);
 
       if (reportResponse.status === 404) {
         const statusLabel =
@@ -184,10 +187,17 @@ export async function GET(request: NextRequest): Promise<Response> {
           status: 'error',
           message: 'Não foi possível carregar os pedidos.',
         };
+      } else if (!totals.ok) {
+        report = {
+          status: 'error',
+          message:
+            totals.status === 400 && totals.message
+              ? totals.message
+              : 'Não foi possível carregar os totais dos pedidos.',
+        };
       } else {
         const data = (await reportResponse.json()) as {
           orders: Order[];
-          summary: OrdersSummary;
           pagination?: OrdersPagination;
         };
 
@@ -200,7 +210,8 @@ export async function GET(request: NextRequest): Promise<Response> {
         report = {
           status: 'ok',
           orders: data.orders,
-          summary: data.summary,
+          summary: totals.data.summary,
+          productRankings: totals.data.product_rankings,
           pagination: data.pagination ?? { more: false, next_cursor: null },
           productImageByItemId,
         };

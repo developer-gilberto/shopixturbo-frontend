@@ -21,9 +21,9 @@ import {
   decodeCursorHistory,
   encodeCursorHistory,
 } from '@/lib/dashboard-pagination';
-import type { Order, OrdersPagination, OrdersSummary } from '@/lib/orders-data';
+import type { Order, OrdersPagination } from '@/lib/orders-data';
+import { fetchOrdersTotals, type OrdersTotals } from '@/lib/orders-totals';
 import { fetchProductImageMap } from '@/lib/product-images';
-import { buildProductRankings } from '@/lib/product-rankings';
 import {
   DASHBOARD_DEFAULT_INTERVAL_DAYS,
   DASHBOARD_DEFAULT_ORDER_STATUS,
@@ -34,7 +34,6 @@ import { getSubscriptionSnapshot } from '@/lib/subscription-data';
 
 interface OrdersResponse {
   orders: Order[];
-  summary: OrdersSummary;
   pagination: OrdersPagination;
 }
 
@@ -200,15 +199,19 @@ export default async function Dashboard({
   );
 
   let data: OrdersResponse;
+  let totals: OrdersTotals;
 
   try {
     const cursorParam = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
     const url = `${process.env.BACKEND_URL}/report/orders/${shopId}?offset=0&page_size=${DEFAULT_PAGE_SIZE}&order_status=${orderStatus}&time_range_field=update_time&interval_days=${intervalDays}${cursorParam}`;
 
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    });
+    const [response, totalsResult] = await Promise.all([
+      fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      }),
+      fetchOrdersTotals({ shopId, token, orderStatus, intervalDays }),
+    ]);
 
     if (response.status === 404) {
       return (
@@ -237,7 +240,26 @@ export default async function Dashboard({
       throw new Error(`Falha ao buscar pedidos da loja (${response.status})`);
     }
 
+    if (!totalsResult.ok) {
+      return (
+        <div className="space-y-6">
+          {filtersCard}
+          <section className="rounded-card bg-card-bg p-6 shadow-card">
+            <p className="font-bold text-heading">
+              Não foi possível carregar os dados da dashboard.
+            </p>
+            <p className="mt-2 text-sm text-body">
+              {totalsResult.status === 400 && totalsResult.message
+                ? totalsResult.message
+                : 'Tente novamente mais tarde.'}
+            </p>
+          </section>
+        </div>
+      );
+    }
+
     data = (await response.json()) as OrdersResponse;
+    totals = totalsResult.data;
   } catch {
     return (
       <div className="space-y-6">
@@ -252,8 +274,9 @@ export default async function Dashboard({
     );
   }
 
-  const { orders, summary, pagination } = data;
-  const { topSelling, topProfitable } = buildProductRankings(orders);
+  const { orders, pagination } = data;
+  const { summary, product_rankings: rankings } = totals;
+  const { topSelling, topProfitable } = rankings;
 
   const orderItemIds = [
     ...new Set(

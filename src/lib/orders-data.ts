@@ -1,4 +1,5 @@
 import { ORDER_STATUSES } from '@/components/ui/order-status-options';
+import type { ProductRankings } from '@/lib/product-rankings';
 
 export interface OrderItem {
   item_id: number;
@@ -74,7 +75,9 @@ export interface OrdersPagination {
 export interface OrdersReportOk {
   status: 'ok';
   orders: Order[];
+  /** Totais do período inteiro, não só da página exibida. */
   summary: OrdersSummary;
+  productRankings: ProductRankings;
   pagination: OrdersPagination;
   productImageByItemId: Record<string, string>;
 }

@@ -45,9 +45,6 @@ export function DashboardPagination({
           </span>
         )}
       </div>
-      <p className="text-center text-xs text-label">
-        Os totais e gráficos acima consideram apenas os pedidos desta página.
-      </p>
     </nav>
   );
 }

@@ -25,7 +25,7 @@ import {
   type OrdersSummary,
   statusLabel,
 } from '@/lib/orders-data';
-import { buildProductRankings } from '@/lib/product-rankings';
+import type { ProductRankings } from '@/lib/product-rankings';
 import { generateReportText } from '@/lib/report-text';
 
 const BRL = new Intl.NumberFormat('pt-BR', {
@@ -158,6 +158,7 @@ function SearchedOrderCard({ order }: { order: OrderDetail }) {
 function ReportBody({
   orders,
   summary,
+  productRankings,
   productImageByItemId,
   pagination,
   orderStatus,
@@ -173,6 +174,7 @@ function ReportBody({
 }: {
   orders: Order[];
   summary: OrdersSummary;
+  productRankings: ProductRankings;
   productImageByItemId: Record<string, string>;
   pagination: OrdersPagination;
   orderStatus: string;
@@ -221,7 +223,7 @@ function ReportBody({
     },
   ];
 
-  const { topSelling, topProfitable } = buildProductRankings(orders);
+  const { topSelling, topProfitable } = productRankings;
 
   const reportText = generateReportText({
     shopName,
@@ -559,6 +561,7 @@ export function OrdersContent({
       <ReportBody
         orders={report.orders}
         summary={report.summary}
+        productRankings={report.productRankings}
         productImageByItemId={report.productImageByItemId}
         pagination={report.pagination}
         orderStatus={orderStatus}
