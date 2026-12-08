@@ -18,6 +18,9 @@ export interface OrderItem {
 
 export interface Order {
   order_sn: string;
+  create_time: number | null;
+  shipping_carrier: string | null;
+  logistics_channel_id: number | null;
   order_status: string;
   payment_method: string;
   total_amount: number;

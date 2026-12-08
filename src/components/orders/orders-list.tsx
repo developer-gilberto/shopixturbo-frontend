@@ -32,6 +32,37 @@ function formatPercent(value: number | null | undefined): string {
   return `${value.toFixed(1).replace('.', ',')}%`;
 }
 
+function formatOrderDate(epochSeconds: number | null | undefined): string {
+  if (epochSeconds == null || epochSeconds <= 0) return '—';
+  return new Date(epochSeconds * 1000).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+const ENTREGA_DIRETA_CHANNEL_ID = 90022;
+
+function shippingCarrierLabel(order: Order): string | null {
+  if (order.logistics_channel_id === ENTREGA_DIRETA_CHANNEL_ID) {
+    return 'Entrega Direta';
+  }
+
+  const carrier = order.shipping_carrier?.trim();
+  if (!carrier) return null;
+
+  const labels = carrier.split(' / ').map((name) => {
+    const normalized = name.toLowerCase();
+    if (normalized.includes('entrega direta')) return 'Entrega Direta';
+    if (normalized.includes('xpress') || normalized.includes('express')) {
+      return 'Shopee Express';
+    }
+    return name;
+  });
+
+  return [...new Set(labels)].join(' / ');
+}
+
 function itemTaxPercent(item: OrderItem): number | null {
   if (item.total_government_taxes == null || item.revenue <= 0) return null;
   return (item.total_government_taxes / item.revenue) * 100;
@@ -105,6 +136,7 @@ function OrderMobileCard({
 }) {
   const canCompute = order.items_cost != null;
   const itemCount = order.items_breakdown.length;
+  const carrierLabel = shippingCarrierLabel(order);
 
   return (
     <li className="flex flex-col gap-3 rounded-card border border-card-border bg-card-bg p-4">
@@ -115,6 +147,10 @@ function OrderMobileCard({
             value={order.order_sn}
             labelClassName="text-body font-bold"
           />
+          <p className="mt-0.5 text-[10px] font-medium text-label">
+            <span className="text-body font-bold">Data do pedido:</span>{' '}
+            {formatOrderDate(order.create_time)}
+          </p>
         </div>
         <div className="shrink-0 text-right">
           <p className="mb-0.5 text-[10px] font-bold uppercase text-label">
@@ -252,6 +288,9 @@ function OrderMobileCard({
           <p className="text-sm font-bold text-graphic-shipping">
             {formatBRL(order.shipping_paid_by_seller)}
           </p>
+          {carrierLabel ? (
+            <p className="text-[10px] font-medium text-label">{carrierLabel}</p>
+          ) : null}
         </div>
         <div className="text-center">
           <p className="mb-0.5 text-[10px] font-bold uppercase text-label">
@@ -410,12 +449,18 @@ export function OrdersList({
                               </Link>
                             ) : null}
                             {isFirst ? (
-                              <div className="mt-2">
+                              <div className="mt-2 space-y-0.5">
                                 <CopyText
                                   label="ID Pedido"
                                   value={order.order_sn}
                                   labelClassName="text-body font-bold"
                                 />
+                                <p className="text-[10px] font-medium text-label">
+                                  <span className="text-body font-bold">
+                                    Data do pedido:
+                                  </span>{' '}
+                                  {formatOrderDate(order.create_time)}
+                                </p>
                               </div>
                             ) : null}
                           </>
@@ -547,6 +592,9 @@ export function OrdersList({
                                     value={formatBRL(
                                       order.shipping_paid_by_seller,
                                     )}
+                                    sub={
+                                      shippingCarrierLabel(order) ?? undefined
+                                    }
                                     className="text-graphic-shipping"
                                   />
                                 </td>
