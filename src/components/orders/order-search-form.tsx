@@ -144,8 +144,7 @@ export function OrderSearchForm({
 
             <p id="long-period-description" className="text-sm text-body">
               Buscas de 15 ou 30 dias podem demorar bastante, dependendo da
-              quantidade de pedidos da loja. Consultas repetidas em seguida
-              tendem a ser mais rápidas.
+              quantidade de pedidos da loja.
             </p>
 
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
