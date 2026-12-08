@@ -1,4 +1,3 @@
-import { FaBolt } from 'react-icons/fa';
 import {
   HiOutlineClipboardList,
   HiOutlineCube,
@@ -7,20 +6,10 @@ import {
   HiOutlineSparkles,
   HiOutlineTrendingUp,
 } from 'react-icons/hi';
-import { MdOutlineAutoGraph, MdOutlineSecurity } from 'react-icons/md';
+import { MdOutlineSecurity } from 'react-icons/md';
 import { Logo } from '@/components/ui/logo';
 import { ShopeeCallbackForm } from '@/components/ui/shopee-callback-form';
 import { SignInForm } from '@/components/ui/signin-form';
-
-const HIGHLIGHTS = [
-  { Icon: FaBolt, label: 'Simples' },
-  { Icon: HiOutlineSparkles, label: 'Fácil' },
-  { Icon: MdOutlineAutoGraph, label: 'Útil' },
-  { Icon: HiOutlineCurrencyDollar, label: 'Custos e lucro real' },
-  { Icon: HiOutlineClipboardList, label: 'Pedidos e vendas' },
-  { Icon: HiOutlineTrendingUp, label: 'Ranking de produtos' },
-  { Icon: HiOutlinePrinter, label: 'Relatórios e impressão' },
-];
 
 const FEATURES = [
   {
@@ -102,18 +91,6 @@ export default async function Home({
             lugar, sem planilhas e sem complicação.
           </p>
         </div>
-
-        <ul className="flex flex-wrap items-center gap-2">
-          {HIGHLIGHTS.map(({ Icon, label }) => (
-            <li
-              key={label}
-              className="flex items-center gap-2 rounded-full bg-page-bg px-4 py-1.5 text-sm font-bold text-heading"
-            >
-              <Icon className="text-primary-base" />
-              {label}
-            </li>
-          ))}
-        </ul>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {FEATURES.map(({ Icon, title, description }) => (
