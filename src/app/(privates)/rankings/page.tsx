@@ -83,7 +83,7 @@ export default async function Rankings({
         defaultValue={orderStatus}
         defaultIntervalDays={intervalDays}
         action="/rankings"
-        submitLabel="Aplicar filtros"
+        submitLabel="Buscar"
       />
     </section>
   );

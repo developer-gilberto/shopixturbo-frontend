@@ -193,7 +193,7 @@ export default async function Dashboard({
         defaultValue={orderStatus}
         defaultIntervalDays={intervalDays}
         action="/dashboard"
-        submitLabel="Aplicar filtros"
+        submitLabel="Buscar"
       />
     </section>
   );
