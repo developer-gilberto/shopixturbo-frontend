@@ -29,7 +29,8 @@ const NAV_LINKS = [
   { href: '/subscription', label: 'Assinatura', Icon: HiOutlineCreditCard },
 ];
 
-const PLACEHOLDER_TABS = [{ label: 'Suporte', Icon: MdOutlineSupportAgent }];
+const SUPPORT_EMAIL = 'developer.gilberto@gmail.com';
+const SUPPORT_SUBJECT = 'Suporte ShopixTurbo';
 
 export function Sidebar({
   open,
@@ -85,16 +86,14 @@ export function Sidebar({
               </Link>
             );
           })}
-          {PLACEHOLDER_TABS.map(({ label, Icon }) => (
-            <div
-              key={label}
-              className="flex cursor-not-allowed items-center gap-2 rounded-btn-input p-2 text-body opacity-70"
-              aria-disabled="true"
-            >
-              <Icon className="text-xl" />
-              {label}
-            </div>
-          ))}
+          <a
+            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(SUPPORT_SUBJECT)}`}
+            onClick={onClose}
+            className="flex items-center gap-2 rounded-btn-input p-2 text-body hover:bg-btn-muted"
+          >
+            <MdOutlineSupportAgent className="text-xl" />
+            Suporte
+          </a>
         </nav>
 
         {pathname === '/products' ? <SyncProductsButton /> : null}
