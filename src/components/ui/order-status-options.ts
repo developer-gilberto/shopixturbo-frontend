@@ -9,7 +9,7 @@ export const ORDER_STATUSES: { value: string; label: string }[] = [
   { value: 'CANCELLED', label: 'Cancelado' },
 ];
 
-export const DEFAULT_ORDER_STATUS = 'COMPLETED';
+export const DEFAULT_ORDER_STATUS = 'INVOICE_PENDING';
 
 export const INTERVAL_DAYS_OPTIONS: { value: string; label: string }[] = [
   { value: '1', label: 'Hoje' },

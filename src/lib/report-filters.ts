@@ -7,10 +7,24 @@ import {
 
 export const REPORT_FILTER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-export const DASHBOARD_DEFAULT_ORDER_STATUS = 'COMPLETED';
+/**
+ * Versão do esquema de filtros persistidos. Ao subir a versão, cookies salvos
+ * com o padrão antigo são migrados uma única vez para o novo padrão.
+ */
+export const REPORT_FILTERS_VERSION = '2';
+
+/** Marca, por página, que os filtros já foram migrados para a versão atual. */
+export function filterVersionCookie(statusCookie: string): string {
+  return `${statusCookie}_version`;
+}
+
+/** Padrão antigo das telas (antes de "Fatura pendente"). */
+export const LEGACY_DEFAULT_ORDER_STATUS = 'COMPLETED';
+
+export const DASHBOARD_DEFAULT_ORDER_STATUS = DEFAULT_ORDER_STATUS;
 export const DASHBOARD_DEFAULT_INTERVAL_DAYS = '1';
 
-export const RANKINGS_DEFAULT_ORDER_STATUS = 'COMPLETED';
+export const RANKINGS_DEFAULT_ORDER_STATUS = DEFAULT_ORDER_STATUS;
 export const RANKINGS_DEFAULT_INTERVAL_DAYS = '1';
 
 export interface ReportFilterConfig {

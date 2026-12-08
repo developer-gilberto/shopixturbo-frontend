@@ -2,11 +2,14 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import {
   DASHBOARD_FILTER_CONFIG,
+  filterVersionCookie,
   isValidIntervalDays,
   isValidOrderStatus,
+  LEGACY_DEFAULT_ORDER_STATUS,
   ORDERS_FILTER_CONFIG,
   RANKINGS_FILTER_CONFIG,
   REPORT_FILTER_COOKIE_MAX_AGE,
+  REPORT_FILTERS_VERSION,
   type ReportFilterConfig,
 } from '@/lib/report-filters';
 import { AUTH_COOKIE } from '@/lib/session';
@@ -51,10 +54,21 @@ function handleReportFilters(
   const savedStatus = request.cookies.get(config.statusCookie)?.value;
   const savedInterval = request.cookies.get(config.intervalCookie)?.value;
 
+  // Migração única: cookies antigos com o padrão "Concluídos" são ignorados
+  // para que o novo padrão ("Fatura pendente") passe a valer. Depois disso,
+  // "Concluídos" volta a ser respeitado se for escolhido manualmente.
+  const versionCookie = filterVersionCookie(config.statusCookie);
+  const isFiltersVersionCurrent =
+    request.cookies.get(versionCookie)?.value === REPORT_FILTERS_VERSION;
+  const effectiveSavedStatus =
+    !isFiltersVersionCurrent && savedStatus === LEGACY_DEFAULT_ORDER_STATUS
+      ? undefined
+      : savedStatus;
+
   const orderStatus = isValidOrderStatus(statusParam)
     ? statusParam
-    : isValidOrderStatus(savedStatus)
-      ? savedStatus
+    : isValidOrderStatus(effectiveSavedStatus)
+      ? effectiveSavedStatus
       : config.defaultStatus;
   const intervalDays = isValidIntervalDays(intervalParam)
     ? intervalParam
@@ -81,6 +95,13 @@ function handleReportFilters(
       intervalDays,
       REPORT_FILTER_COOKIE_OPTIONS,
     );
+    if (!isFiltersVersionCurrent) {
+      response.cookies.set(
+        versionCookie,
+        REPORT_FILTERS_VERSION,
+        REPORT_FILTER_COOKIE_OPTIONS,
+      );
+    }
     return response;
   }
 
@@ -97,6 +118,14 @@ function handleReportFilters(
     response.cookies.set(
       config.intervalCookie,
       intervalDays,
+      REPORT_FILTER_COOKIE_OPTIONS,
+    );
+  }
+
+  if (!isFiltersVersionCurrent) {
+    response.cookies.set(
+      versionCookie,
+      REPORT_FILTERS_VERSION,
       REPORT_FILTER_COOKIE_OPTIONS,
     );
   }
