@@ -22,7 +22,7 @@ export async function fetchOrdersTotals(params: {
 }): Promise<OrdersTotalsResult> {
   const query = new URLSearchParams({
     order_status: params.orderStatus,
-    time_range_field: 'update_time',
+    time_range_field: 'create_time',
     interval_days: params.intervalDays,
   });
 

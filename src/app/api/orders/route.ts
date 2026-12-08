@@ -24,7 +24,7 @@ export const dynamic = 'force-dynamic';
 
 const BACKEND_URL = process.env.BACKEND_URL;
 const DEFAULT_PAGE_SIZE = 20;
-const TIME_RANGE_FIELD = 'update_time';
+const TIME_RANGE_FIELD = 'create_time';
 
 function parseOrderId(value: string | null): string | undefined {
   return value?.trim() || undefined;

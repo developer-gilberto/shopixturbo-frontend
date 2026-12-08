@@ -203,7 +203,7 @@ export default async function Dashboard({
 
   try {
     const cursorParam = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
-    const url = `${process.env.BACKEND_URL}/report/orders/${shopId}?offset=0&page_size=${DEFAULT_PAGE_SIZE}&order_status=${orderStatus}&time_range_field=update_time&interval_days=${intervalDays}${cursorParam}`;
+    const url = `${process.env.BACKEND_URL}/report/orders/${shopId}?offset=0&page_size=${DEFAULT_PAGE_SIZE}&order_status=${orderStatus}&time_range_field=create_time&interval_days=${intervalDays}${cursorParam}`;
 
     const [response, totalsResult] = await Promise.all([
       fetch(url, {
