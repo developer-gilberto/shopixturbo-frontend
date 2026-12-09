@@ -243,6 +243,8 @@ A aplicação fica disponível em `http://localhost:3000` (porta padrão do Next
 | ------------------------------- | ------------------------------------------------------- | ---- |
 | `/`                             | Landing page + formulário de login + callback da Shopee | Não  |
 | `/signup`                       | Registro de novo usuário                                | Não  |
+| `/forgot-password`              | Solicita envio do link de redefinição de senha          | Não  |
+| `/reset-password?token=...`     | Define uma nova senha a partir do link enviado por e-mail | Não  |
 | `/verification/email`           | Verificação de e-mail / reenvio do link de verificação  | Não  |
 
 Na rota `/`, a presença dos parâmetros `?code=` e `?shop_id=` dispara o fluxo de callback da Shopee (`ShopeeCallbackForm`), que conclui a conexão da loja à conta.
@@ -263,6 +265,7 @@ O arquivo `src/proxy.ts` é o middleware Next.js (`proxy` export). Ele:
 
 - Redireciona rotas **privadas** (`/dashboard`, `/products`, `/orders`, `/rankings`, `/my-account`) sem o cookie de autenticação → `/`
 - Redireciona usuários **autenticados** da `/` (e rotas públicas) → `/dashboard`, exceto durante o callback da Shopee
+- Permite acesso público às rotas de recuperação de senha (`/forgot-password`, `/reset-password`) e redireciona usuários autenticados dessas páginas para `/dashboard`
 - Nas rotas `/dashboard`, `/orders` e `/rankings`, garante `order_status` e `interval_days` na URL: reaplica os valores salvos em cookie (`dashboard_*`, `orders_*` e `rankings_*`) ou o padrão de primeiro acesso de cada página — fatura pendente de hoje em todas —, atualizando os cookies a cada nova seleção
 - A migração do padrão é versionada por página (cookie `<status_cookie>_version`): cookies salvos com o padrão legado `COMPLETED` são substituídos uma única vez por `INVOICE_PENDING`. Depois disso, a última seleção do usuário é sempre respeitada, inclusive se ele escolher `COMPLETED` novamente
 

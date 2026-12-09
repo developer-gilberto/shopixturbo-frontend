@@ -27,6 +27,24 @@ export interface ResendVerificationEmailFormState {
   generalError?: string;
 }
 
+export interface ForgotPasswordFormState {
+  fieldErrors?: {
+    email?: string;
+  };
+  generalError?: string;
+  successMessage?: string;
+}
+
+export interface ResetPasswordFormState {
+  fieldErrors?: {
+    password?: string;
+    confirmPassword?: string;
+  };
+  generalError?: string;
+  successMessage?: string;
+  tokenInvalid?: boolean;
+}
+
 const BACKEND_URL = process.env.BACKEND_URL;
 
 async function restoreLinkedShop(token: string) {
@@ -311,6 +329,234 @@ export async function resendVerificationEmail(
   }
 
   let generalError = 'Não foi possível reenviar o email. Tente novamente.';
+
+  try {
+    const body = (await response.json()) as { message?: string } | null;
+    if (body?.message) {
+      generalError = body.message;
+    }
+  } catch {
+    // mantém a mensagem padrão
+  }
+
+  return { generalError };
+}
+
+export async function forgotPassword(
+  _prevState: ForgotPasswordFormState,
+  formData: FormData,
+): Promise<ForgotPasswordFormState> {
+  const email = String(formData.get('email') ?? '').trim();
+
+  const fieldErrors: ForgotPasswordFormState['fieldErrors'] = {};
+
+  if (!email) {
+    fieldErrors.email = 'Informe seu email';
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { fieldErrors };
+  }
+
+  if (!BACKEND_URL) {
+    throw new Error('BACKEND_URL não configurada');
+  }
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${BACKEND_URL}/auth/forgot-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email }),
+    });
+  } catch {
+    return {
+      generalError: 'Não foi possível conectar ao servidor. Tente novamente.',
+    };
+  }
+
+  if (response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+
+    return {
+      successMessage:
+        body?.message ??
+        'Se o email estiver cadastrado, você receberá um link para redefinir sua senha.',
+    };
+  }
+
+  if (response.status === 400) {
+    const body = (await response.json().catch(() => null)) as {
+      message?: string | string[];
+    } | null;
+
+    const errors: string[] = Array.isArray(body?.message)
+      ? body.message
+      : body?.message
+        ? [body.message]
+        : [];
+
+    const nextFieldErrors: ForgotPasswordFormState['fieldErrors'] = {};
+
+    for (const error of errors) {
+      const lower = error.toLowerCase();
+      if (lower.startsWith('email') && !nextFieldErrors.email) {
+        nextFieldErrors.email = error;
+      }
+    }
+
+    return {
+      fieldErrors: nextFieldErrors,
+      generalError: nextFieldErrors.email ? undefined : 'Dados inválidos',
+    };
+  }
+
+  let generalError =
+    'Não foi possível solicitar a redefinição. Tente novamente.';
+
+  try {
+    const body = (await response.json()) as { message?: string } | null;
+    if (body?.message) {
+      generalError = body.message;
+    }
+  } catch {
+    // mantém a mensagem padrão
+  }
+
+  return { generalError };
+}
+
+export async function resetPassword(
+  _prevState: ResetPasswordFormState,
+  formData: FormData,
+): Promise<ResetPasswordFormState> {
+  const token = String(formData.get('token') ?? '').trim();
+  const password = String(formData.get('password') ?? '');
+  const confirmPassword = String(formData.get('confirmPassword') ?? '');
+
+  if (!token) {
+    return {
+      generalError:
+        'Link de redefinição inválido. Solicite um novo link para continuar.',
+      tokenInvalid: true,
+    };
+  }
+
+  const fieldErrors: ResetPasswordFormState['fieldErrors'] = {};
+
+  if (!password) {
+    fieldErrors.password = 'Informe sua nova senha';
+  }
+
+  if (!confirmPassword) {
+    fieldErrors.confirmPassword = 'Confirme sua nova senha';
+  } else if (password && confirmPassword !== password) {
+    fieldErrors.confirmPassword = 'As senhas não coincidem';
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { fieldErrors };
+  }
+
+  if (!BACKEND_URL) {
+    throw new Error('BACKEND_URL não configurada');
+  }
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${BACKEND_URL}/auth/reset-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ token, password }),
+    });
+  } catch {
+    return {
+      generalError: 'Não foi possível conectar ao servidor. Tente novamente.',
+    };
+  }
+
+  if (response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+
+    return {
+      successMessage:
+        body?.message ??
+        'Senha redefinida com sucesso. Você já pode fazer login.',
+    };
+  }
+
+  if (response.status === 400) {
+    const body = (await response.json().catch(() => null)) as {
+      message?: string | string[];
+    } | null;
+
+    const errors: string[] = Array.isArray(body?.message)
+      ? body.message
+      : body?.message
+        ? [body.message]
+        : [];
+
+    const nextFieldErrors: ResetPasswordFormState['fieldErrors'] = {};
+    const tokenMessages: string[] = [];
+
+    for (const error of errors) {
+      const lower = error.toLowerCase();
+
+      if (lower.startsWith('senha') && !nextFieldErrors.password) {
+        nextFieldErrors.password = error;
+      } else if (
+        lower.includes('token') ||
+        lower.includes('link') ||
+        lower.includes('expir')
+      ) {
+        tokenMessages.push(error);
+      }
+    }
+
+    if (tokenMessages.length > 0) {
+      return {
+        generalError: tokenMessages[0],
+        tokenInvalid: true,
+      };
+    }
+
+    return {
+      fieldErrors: nextFieldErrors,
+      generalError:
+        nextFieldErrors.password || nextFieldErrors.confirmPassword
+          ? undefined
+          : (errors[0] ?? 'Dados inválidos'),
+    };
+  }
+
+  if (
+    response.status === 401 ||
+    response.status === 404 ||
+    response.status === 410
+  ) {
+    const body = (await response.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+
+    return {
+      generalError:
+        body?.message ??
+        'Este link de redefinição é inválido ou expirou. Solicite um novo link.',
+      tokenInvalid: true,
+    };
+  }
+
+  let generalError = 'Não foi possível redefinir sua senha. Tente novamente.';
 
   try {
     const body = (await response.json()) as { message?: string } | null;

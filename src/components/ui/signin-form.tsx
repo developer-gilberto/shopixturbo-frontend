@@ -48,6 +48,15 @@ export function SignInForm({ securityNotice }: { securityNotice: ReactNode }) {
         errorMessage={state.fieldErrors?.password}
       />
 
+      <div className="w-full flex justify-end -mt-2">
+        <Link
+          href="/forgot-password"
+          className="text-sm text-body font-bold hover:text-primary-hover hover:underline"
+        >
+          Esqueci minha senha
+        </Link>
+      </div>
+
       {state.generalError ? (
         <Notice text={state.generalError}>
           <MdOutlineErrorOutline className="text-xl" />

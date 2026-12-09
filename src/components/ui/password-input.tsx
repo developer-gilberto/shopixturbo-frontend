@@ -4,11 +4,19 @@ import { useState } from 'react';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
 
 interface PasswordInputProps {
+  name?: string;
+  id?: string;
+  placeholder?: string;
+  autoComplete?: string;
   'aria-invalid'?: boolean;
   errorMessage?: string;
 }
 
 export function PasswordInput({
+  name = 'password',
+  id,
+  placeholder = 'Digite sua senha',
+  autoComplete,
   'aria-invalid': ariaInvalid,
   errorMessage,
 }: PasswordInputProps) {
@@ -19,8 +27,10 @@ export function PasswordInput({
       <div className="w-full bg-btn-muted flex items-center pr-2 rounded-btn-input">
         <input
           type={showPassword ? 'text' : 'password'}
-          name="password"
-          placeholder="Digite sua senha"
+          name={name}
+          id={id}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
           aria-invalid={ariaInvalid}
           className="bg-btn-muted w-full rounded-btn-input p-2"
         />

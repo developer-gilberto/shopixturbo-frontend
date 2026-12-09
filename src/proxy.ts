@@ -22,7 +22,7 @@ const PRIVATE_PATHS = [
   '/my-account',
   '/subscription',
 ];
-const PUBLIC_PATHS = ['/signup'];
+const PUBLIC_PATHS = ['/signup', '/forgot-password', '/reset-password'];
 
 const REPORT_FILTER_COOKIE_OPTIONS = {
   httpOnly: true,
