@@ -18,14 +18,11 @@ export function filterVersionCookie(statusCookie: string): string {
   return `${statusCookie}_version`;
 }
 
-/** Padrão antigo das telas (antes de "Fatura pendente"). */
+/** Padrão antigo das telas (antes de `Pedidos aprovados (pagamento aprovado)`). */
 export const LEGACY_DEFAULT_ORDER_STATUS = 'COMPLETED';
 
 export const DASHBOARD_DEFAULT_ORDER_STATUS = DEFAULT_ORDER_STATUS;
 export const DASHBOARD_DEFAULT_INTERVAL_DAYS = '1';
-
-export const RANKINGS_DEFAULT_ORDER_STATUS = DEFAULT_ORDER_STATUS;
-export const RANKINGS_DEFAULT_INTERVAL_DAYS = '1';
 
 export interface ReportFilterConfig {
   route: string;
@@ -49,14 +46,6 @@ export const ORDERS_FILTER_CONFIG: ReportFilterConfig = {
   intervalCookie: 'orders_interval_days',
   defaultStatus: DEFAULT_ORDER_STATUS,
   defaultIntervalDays: DEFAULT_INTERVAL_DAYS,
-};
-
-export const RANKINGS_FILTER_CONFIG: ReportFilterConfig = {
-  route: '/rankings',
-  statusCookie: 'rankings_order_status',
-  intervalCookie: 'rankings_interval_days',
-  defaultStatus: RANKINGS_DEFAULT_ORDER_STATUS,
-  defaultIntervalDays: RANKINGS_DEFAULT_INTERVAL_DAYS,
 };
 
 export function isValidOrderStatus(

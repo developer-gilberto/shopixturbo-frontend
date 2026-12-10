@@ -9,18 +9,6 @@ export default function RankingsLoading() {
         <div className="h-4 w-32 animate-pulse rounded bg-card-border" />
       </div>
 
-      <section className="rounded-card bg-card-bg p-6 shadow-card">
-        <div className="mb-4 space-y-2">
-          <div className="h-4 w-40 animate-pulse rounded bg-card-border" />
-          <div className="h-4 w-72 animate-pulse rounded bg-btn-muted" />
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="h-10 w-full animate-pulse rounded-btn-input bg-btn-muted sm:max-w-md" />
-          <div className="h-10 w-full animate-pulse rounded-btn-input bg-btn-muted sm:max-w-40" />
-          <div className="h-10 w-32 animate-pulse rounded-btn-input bg-btn-muted" />
-        </div>
-      </section>
-
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {TWO.map((columnKey) => (
           <section

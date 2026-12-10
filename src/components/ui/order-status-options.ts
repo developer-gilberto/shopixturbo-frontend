@@ -1,12 +1,21 @@
 export const ORDER_STATUSES: { value: string; label: string }[] = [
-  { value: 'UNPAID', label: 'Não pago' },
-  { value: 'INVOICE_PENDING', label: 'Fatura pendente' },
-  { value: 'READY_TO_SHIP', label: 'Pronto para envio' },
-  { value: 'PROCESSED', label: 'Processado' },
-  { value: 'SHIPPED', label: 'Enviado' },
-  { value: 'COMPLETED', label: 'Concluídos' },
-  { value: 'IN_CANCEL', label: 'Em cancelamento' },
-  { value: 'CANCELLED', label: 'Cancelado' },
+  { value: 'UNPAID', label: 'Pedidos ainda não pagos' },
+  {
+    value: 'INVOICE_PENDING',
+    label: 'Pedidos aprovados (pagamento aprovado)',
+  },
+  { value: 'READY_TO_SHIP', label: 'Pedidos prontos para envio' },
+  {
+    value: 'PROCESSED',
+    label: 'Pedidos sendo processados pela transportadora',
+  },
+  { value: 'SHIPPED', label: 'Pedidos enviados (em trânsito)' },
+  {
+    value: 'COMPLETED',
+    label: 'Pedidos concluídos (entregue e confirmado)',
+  },
+  { value: 'IN_CANCEL', label: 'Pedidos em cancelamento' },
+  { value: 'CANCELLED', label: 'Pedidos cancelados' },
 ];
 
 export const DEFAULT_ORDER_STATUS = 'INVOICE_PENDING';

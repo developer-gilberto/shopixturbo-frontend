@@ -67,8 +67,8 @@ O ShopixTurbo Frontend é uma interface web construída com Next.js (App Router)
 - **Landing Page e Login**: Página inicial com destaque das funcionalidades e formulário de login
 - **Autenticação**: Registro de usuário, login, verificação de e-mail e reenvio do e-mail de verificação
 - **Conexão com a Shopee**: Fluxo completo de autorização da loja (OAuth/Shopee), com redirecionamento ao finalizá-la
-- **Dashboard**: Cards de resumo dos pedidos, filtros por status e período (padrão inicial: pedidos com fatura pendente de hoje) com persistência da última seleção ao navegar entre páginas, gráfico de visão geral de custos, lista completa de pedidos e alertas de produtos sem custo cadastrado
-- **Rankings**: Página dedicada aos produtos mais vendidos e mais lucrativos, com filtros por status e período persistidos entre visitas
+- **Dashboard**: Cards de resumo dos pedidos, filtros por status e período (padrão inicial: pedidos aprovados (pagamento aprovado) de hoje) com persistência da última seleção ao navegar entre páginas, gráfico de visão geral de custos, lista completa de pedidos e alertas de produtos sem custo cadastrado
+- **Rankings**: Página dedicada aos produtos mais vendidos e mais lucrativos, sempre considerando pedidos concluídos dos últimos 30 dias
 - **Relatórios**: Geração de relatório em texto com impressão direta no navegador (`plain-report`) e envio por e-mail (`mailto`)
 - **Gestão de Produtos**: Busca por nome/SKU/ID, sincronização com a Shopee, seleção em massa e cadastro do preço de custo e impostos do governo (individual ou em lote)
 - **Gestão de Pedidos**: Busca por ID de pedido, filtro por status e período com persistência da última seleção ao navegar entre páginas, tabela completa com quebra de custos e lucro por item (cards no mobile)
@@ -253,10 +253,10 @@ Na rota `/`, a presença dos parâmetros `?code=` e `?shop_id=` dispara o fluxo 
 
 | Rota          | Descrição                                                                                 | Auth |
 | ------------- | ----------------------------------------------------------------------------------------- | ---- |
-| `/dashboard`  | Resumo financeiro com filtros por status/período (padrão: fatura pendente de hoje) persistidos entre visitas, gráfico de custos, lista de pedidos e relatório imprimível (requer assinatura ativa) | Sim |
+| `/dashboard`  | Resumo financeiro com filtros por status/período (padrão: pedidos aprovados (pagamento aprovado) de hoje) persistidos entre visitas, gráfico de custos, lista de pedidos e relatório imprimível (requer assinatura ativa) | Sim |
 | `/products`   | Catálogo com busca, sincronização e cadastro de custo/impostos (requer assinatura ativa)  | Sim  |
 | `/orders`     | Pedidos com busca por ID, filtros por status/período persistidos entre visitas, tabela completa e cards no mobile (requer assinatura ativa) | Sim |
-| `/rankings`   | Produtos mais vendidos e mais lucrativos, com filtros por status/período persistidos entre visitas (requer assinatura ativa) | Sim |
+| `/rankings`   | Produtos mais vendidos e mais lucrativos, sempre com base em pedidos concluídos dos últimos 30 dias (requer assinatura ativa) | Sim |
 | `/my-account` | Dados do usuário, loja conectada e gestão da assinatura (sempre acessível)                | Sim  |
 
 ### Proteção de Rotas (Middleware)
@@ -266,7 +266,7 @@ O arquivo `src/proxy.ts` é o middleware Next.js (`proxy` export). Ele:
 - Redireciona rotas **privadas** (`/dashboard`, `/products`, `/orders`, `/rankings`, `/my-account`) sem o cookie de autenticação → `/`
 - Redireciona usuários **autenticados** da `/` (e rotas públicas) → `/dashboard`, exceto durante o callback da Shopee
 - Permite acesso público às rotas de recuperação de senha (`/forgot-password`, `/reset-password`) e redireciona usuários autenticados dessas páginas para `/dashboard`
-- Nas rotas `/dashboard`, `/orders` e `/rankings`, garante `order_status` e `interval_days` na URL: reaplica os valores salvos em cookie (`dashboard_*`, `orders_*` e `rankings_*`) ou o padrão de primeiro acesso de cada página — fatura pendente de hoje em todas —, atualizando os cookies a cada nova seleção
+- Nas rotas `/dashboard` e `/orders`, garante `order_status` e `interval_days` na URL: reaplica os valores salvos em cookie (`dashboard_*` e `orders_*`) ou o padrão de primeiro acesso de cada página — pedidos aprovados (pagamento aprovado) de hoje em ambas —, atualizando os cookies a cada nova seleção
 - A migração do padrão é versionada por página (cookie `<status_cookie>_version`): cookies salvos com o padrão legado `COMPLETED` são substituídos uma única vez por `INVOICE_PENDING`. Depois disso, a última seleção do usuário é sempre respeitada, inclusive se ele escolher `COMPLETED` novamente
 
 Haverá também a verificação em camada de Server Component (DAL), descrita na seção [Autenticação e Proteção de Rotas](#autenticação-e-proteção-de-rotas).
@@ -307,6 +307,19 @@ O período é filtrado por **`create_time`** (data de criação do pedido na Sho
 | `interval_days` | string | `1`              | Intervalo em dias a ser consultado (`1`, `7`, `15` ou `30`). `1` significa **hoje** (desde 00:00 em `America/Sao_Paulo`); os demais são janelas rolantes de N × 24h. Para `30`, o backend consulta a Shopee em duas janelas de 15 dias |
 | `order_id`      | string | -                | ID (order_sn) de um pedido específico para busca   |
 | `cursor`        | string | -                | Cursor da próxima página (de `pagination.next_cursor` do relatório) |
+
+**Status de pedidos (`order_status`):**
+
+| Valor             | Rótulo na interface                                  | Significado                                                      |
+| ----------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
+| `UNPAID`          | Pedidos ainda não pagos                              | Pedido criado, aguardando pagamento do comprador                 |
+| `INVOICE_PENDING` | Pedidos aprovados (pagamento aprovado)               | Pagamento aprovado, aguardando emissão/envio da nota fiscal      |
+| `READY_TO_SHIP`   | Pedidos prontos para envio                           | Liberado para embalar e despachar à transportadora               |
+| `PROCESSED`       | Pedidos sendo processados pela transportadora        | Envio organizado e pedido em processamento pela logística        |
+| `SHIPPED`         | Pedidos enviados (em trânsito)                       | Pedido em trânsito a caminho do comprador                       |
+| `COMPLETED`       | Pedidos concluídos (entregue e confirmado)           | Pedido entregue e confirmado pelo comprador (estado final)       |
+| `IN_CANCEL`       | Pedidos em cancelamento                              | Cancelamento solicitado e em análise                             |
+| `CANCELLED`       | Pedidos cancelados                                   | Cancelamento concluído; não conta como venda                     |
 
 **Resposta (200 OK):**
 

@@ -7,7 +7,6 @@ import {
   isValidOrderStatus,
   LEGACY_DEFAULT_ORDER_STATUS,
   ORDERS_FILTER_CONFIG,
-  RANKINGS_FILTER_CONFIG,
   REPORT_FILTER_COOKIE_MAX_AGE,
   REPORT_FILTERS_VERSION,
   type ReportFilterConfig,
@@ -54,9 +53,9 @@ function handleReportFilters(
   const savedStatus = request.cookies.get(config.statusCookie)?.value;
   const savedInterval = request.cookies.get(config.intervalCookie)?.value;
 
-  // Migração única: cookies antigos com o padrão "Concluídos" são ignorados
-  // para que o novo padrão ("Fatura pendente") passe a valer. Depois disso,
-  // "Concluídos" volta a ser respeitado se for escolhido manualmente.
+  // Migração única: cookies antigos com o padrão `COMPLETED` são ignorados
+  // para que o novo padrão `INVOICE_PENDING` passe a valer. Depois disso,
+  // `COMPLETED` volta a ser respeitado se for escolhido manualmente.
   const versionCookie = filterVersionCookie(config.statusCookie);
   const isFiltersVersionCurrent =
     request.cookies.get(versionCookie)?.value === REPORT_FILTERS_VERSION;
@@ -165,10 +164,6 @@ export function proxy(request: NextRequest) {
 
   if (pathname === ORDERS_FILTER_CONFIG.route) {
     return handleReportFilters(request, ORDERS_FILTER_CONFIG);
-  }
-
-  if (pathname === RANKINGS_FILTER_CONFIG.route) {
-    return handleReportFilters(request, RANKINGS_FILTER_CONFIG);
   }
 
   return NextResponse.next();
