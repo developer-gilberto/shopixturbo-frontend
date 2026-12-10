@@ -1,5 +1,6 @@
 'use server';
 
+import { decodeJwt } from 'jose';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { storeShopId, verifyAuthToken } from '@/lib/session';
@@ -103,12 +104,18 @@ export async function signIn(
     }
 
     const cookieStore = await cookies();
+    const { exp } = decodeJwt(data.user_auth_token);
+    const maxAge =
+      typeof exp === 'number'
+        ? Math.max(1, Math.floor(exp - Date.now() / 1000))
+        : 60 * 60 * 24;
+
     cookieStore.set('user_auth_token', data.user_auth_token, {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7,
+      maxAge,
     });
 
     await restoreLinkedShop(data.user_auth_token);
