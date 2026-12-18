@@ -2,9 +2,9 @@ export const ORDER_STATUSES: { value: string; label: string }[] = [
   { value: 'UNPAID', label: 'Pedidos ainda não pagos' },
   {
     value: 'INVOICE_PENDING',
-    label: 'Pedidos aprovados (pagamento aprovado)',
+    label: 'Pedidos com pagamento aprovado (fatura pendente)',
   },
-  { value: 'READY_TO_SHIP', label: 'Pedidos prontos para envio' },
+  { value: 'READY_TO_SHIP', label: 'Pedidos aprovados (prontos para envio)' },
   {
     value: 'PROCESSED',
     label: 'Pedidos sendo processados pela transportadora',
@@ -18,7 +18,7 @@ export const ORDER_STATUSES: { value: string; label: string }[] = [
   { value: 'CANCELLED', label: 'Pedidos cancelados' },
 ];
 
-export const DEFAULT_ORDER_STATUS = 'INVOICE_PENDING';
+export const DEFAULT_ORDER_STATUS = 'READY_TO_SHIP';
 
 export const INTERVAL_DAYS_OPTIONS: { value: string; label: string }[] = [
   { value: '1', label: 'Hoje' },

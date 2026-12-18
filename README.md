@@ -67,7 +67,7 @@ O ShopixTurbo Frontend é uma interface web construída com Next.js (App Router)
 - **Landing Page e Login**: Página inicial com destaque das funcionalidades e formulário de login
 - **Autenticação**: Registro de usuário, login, verificação de e-mail e reenvio do e-mail de verificação
 - **Conexão com a Shopee**: Fluxo completo de autorização da loja (OAuth/Shopee), com redirecionamento ao finalizá-la
-- **Dashboard**: Cards de resumo dos pedidos, filtros por status e período (padrão inicial: pedidos aprovados (pagamento aprovado) de hoje) com persistência da última seleção ao navegar entre páginas, gráfico de visão geral de custos, lista completa de pedidos e alertas de produtos sem custo cadastrado
+- **Dashboard**: Cards de resumo dos pedidos, filtros por status e período (padrão inicial: pedidos aprovados (`READY_TO_SHIP`) de hoje) com persistência da última seleção ao navegar entre páginas, gráfico de visão geral de custos, lista completa de pedidos e alertas de produtos sem custo cadastrado
 - **Rankings**: Página dedicada aos produtos mais vendidos e mais lucrativos, sempre considerando pedidos concluídos dos últimos 30 dias
 - **Relatórios**: Geração de relatório em texto com impressão direta no navegador (`plain-report`) e envio por e-mail (`mailto`)
 - **Gestão de Produtos**: Busca por nome/SKU/ID, sincronização com a Shopee, seleção em massa e cadastro do preço de custo e impostos do governo (individual ou em lote)
@@ -253,7 +253,7 @@ Na rota `/`, a presença dos parâmetros `?code=` e `?shop_id=` dispara o fluxo 
 
 | Rota          | Descrição                                                                                 | Auth |
 | ------------- | ----------------------------------------------------------------------------------------- | ---- |
-| `/dashboard`  | Resumo financeiro com filtros por status/período (padrão: pedidos aprovados (pagamento aprovado) de hoje) persistidos entre visitas, gráfico de custos, lista de pedidos e relatório imprimível (requer assinatura ativa) | Sim |
+| `/dashboard`  | Resumo financeiro com filtros por status/período (padrão: pedidos aprovados (`READY_TO_SHIP`) de hoje) persistidos entre visitas, gráfico de custos, lista de pedidos e relatório imprimível (requer assinatura ativa) | Sim |
 | `/products`   | Catálogo com busca, sincronização e cadastro de custo/impostos (requer assinatura ativa)  | Sim  |
 | `/orders`     | Pedidos com busca por ID, filtros por status/período persistidos entre visitas, tabela completa e cards no mobile (requer assinatura ativa) | Sim |
 | `/rankings`   | Produtos mais vendidos e mais lucrativos, sempre com base em pedidos concluídos dos últimos 30 dias (requer assinatura ativa) | Sim |
@@ -266,8 +266,8 @@ O arquivo `src/proxy.ts` é o middleware Next.js (`proxy` export). Ele:
 - Redireciona rotas **privadas** (`/dashboard`, `/products`, `/orders`, `/rankings`, `/my-account`) sem o cookie de autenticação → `/`
 - Redireciona usuários **autenticados** da `/` (e rotas públicas) → `/dashboard`, exceto durante o callback da Shopee
 - Permite acesso público às rotas de recuperação de senha (`/forgot-password`, `/reset-password`) e redireciona usuários autenticados dessas páginas para `/dashboard`
-- Nas rotas `/dashboard` e `/orders`, garante `order_status` e `interval_days` na URL: reaplica os valores salvos em cookie (`dashboard_*` e `orders_*`) ou o padrão de primeiro acesso de cada página — pedidos aprovados (pagamento aprovado) de hoje em ambas —, atualizando os cookies a cada nova seleção
-- A migração do padrão é versionada por página (cookie `<status_cookie>_version`): cookies salvos com o padrão legado `COMPLETED` são substituídos uma única vez por `INVOICE_PENDING`. Depois disso, a última seleção do usuário é sempre respeitada, inclusive se ele escolher `COMPLETED` novamente
+- Nas rotas `/dashboard` e `/orders`, garante `order_status` e `interval_days` na URL: reaplica os valores salvos em cookie (`dashboard_*` e `orders_*`) ou o padrão de primeiro acesso de cada página — pedidos aprovados (`READY_TO_SHIP`) de hoje em ambas —, atualizando os cookies a cada nova seleção
+- A migração do padrão é versionada por página (cookie `<status_cookie>_version`): cookies salvos com os padrões legados `COMPLETED` ou `INVOICE_PENDING` são substituídos uma única vez por `READY_TO_SHIP`. Depois disso, a última seleção do usuário é sempre respeitada, inclusive se ele escolher um desses status novamente
 
 Haverá também a verificação em camada de Server Component (DAL), descrita na seção [Autenticação e Proteção de Rotas](#autenticação-e-proteção-de-rotas).
 
@@ -299,12 +299,12 @@ Usado pelo `CheckoutStatus` após o retorno do Stripe. Valida a sessão e consul
 
 Endpoint interno consumido pelo componente **client-side** da página de pedidos (`OrdersContent`). Retorna `403 { "error": "SUBSCRIPTION_INACTIVE", "message": "..." }` sem consultar a Shopee quando a assinatura não está ativa. Ele autentica o usuário, consulta o backend e enriquece a resposta com as imagens dos produtos.
 
-O período é filtrado por **`create_time`** (data de criação do pedido na Shopee). Por isso, "Hoje" lista os pedidos **feitos** hoje — e não os que apenas foram atualizados nas últimas 24 horas.
+O período é filtrado por **`create_time`** (data de criação do pedido na Shopee), critério usado pela Shopee para contar pedidos aprovados em um dia. "Hoje" lista os pedidos **feitos** hoje, entre 00:00 e o início do dia seguinte no fuso `America/Sao_Paulo` — e não os que apenas tiveram o status atualizado nas últimas 24 horas.
 
 | Query Param     | Tipo   | Padrão           | Descrição                                          |
 | --------------- | ------ | ---------------- | -------------------------------------------------- |
-| `order_status`  | string | `INVOICE_PENDING` | Status dos pedidos (de `ORDER_STATUSES`)          |
-| `interval_days` | string | `1`              | Intervalo em dias a ser consultado (`1`, `7`, `15` ou `30`). `1` significa **hoje** (desde 00:00 em `America/Sao_Paulo`); os demais são janelas rolantes de N × 24h. Para `30`, o backend consulta a Shopee em duas janelas de 15 dias |
+| `order_status`  | string | `READY_TO_SHIP` | Status dos pedidos (de `ORDER_STATUSES`)          |
+| `interval_days` | string | `1`              | Intervalo em dias a ser consultado (`1`, `7`, `15` ou `30`). `1` significa **hoje** (de 00:00 ao início do dia seguinte em `America/Sao_Paulo`); os demais são janelas rolantes de N × 24h. Para `30`, o backend consulta a Shopee em duas janelas de 15 dias |
 | `order_id`      | string | -                | ID (order_sn) de um pedido específico para busca   |
 | `cursor`        | string | -                | Cursor da próxima página (de `pagination.next_cursor` do relatório) |
 
@@ -313,8 +313,8 @@ O período é filtrado por **`create_time`** (data de criação do pedido na Sho
 | Valor             | Rótulo na interface                                  | Significado                                                      |
 | ----------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
 | `UNPAID`          | Pedidos ainda não pagos                              | Pedido criado, aguardando pagamento do comprador                 |
-| `INVOICE_PENDING` | Pedidos aprovados (pagamento aprovado)               | Pagamento aprovado, aguardando emissão/envio da nota fiscal      |
-| `READY_TO_SHIP`   | Pedidos prontos para envio                           | Liberado para embalar e despachar à transportadora               |
+| `INVOICE_PENDING` | Pedidos com pagamento aprovado (fatura pendente)     | Pagamento aprovado, aguardando emissão/envio da nota fiscal      |
+| `READY_TO_SHIP`   | Pedidos aprovados (prontos para envio)               | Pagamento confirmado, liberado para embalar e despachar          |
 | `PROCESSED`       | Pedidos sendo processados pela transportadora        | Envio organizado e pedido em processamento pela logística        |
 | `SHIPPED`         | Pedidos enviados (em trânsito)                       | Pedido em trânsito a caminho do comprador                       |
 | `COMPLETED`       | Pedidos concluídos (entregue e confirmado)           | Pedido entregue e confirmado pelo comprador (estado final)       |

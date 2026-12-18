@@ -11,15 +11,18 @@ export const REPORT_FILTER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
  * Versão do esquema de filtros persistidos. Ao subir a versão, cookies salvos
  * com o padrão antigo são migrados uma única vez para o novo padrão.
  */
-export const REPORT_FILTERS_VERSION = '2';
+export const REPORT_FILTERS_VERSION = '3';
 
 /** Marca, por página, que os filtros já foram migrados para a versão atual. */
 export function filterVersionCookie(statusCookie: string): string {
   return `${statusCookie}_version`;
 }
 
-/** Padrão antigo das telas (antes de `Pedidos aprovados (pagamento aprovado)`). */
-export const LEGACY_DEFAULT_ORDER_STATUS = 'COMPLETED';
+/** Padrões antigos das telas, substituídos uma única vez pelo padrão atual. */
+export const LEGACY_DEFAULT_ORDER_STATUSES = [
+  'COMPLETED',
+  'INVOICE_PENDING',
+] as const;
 
 export const DASHBOARD_DEFAULT_ORDER_STATUS = DEFAULT_ORDER_STATUS;
 export const DASHBOARD_DEFAULT_INTERVAL_DAYS = '1';

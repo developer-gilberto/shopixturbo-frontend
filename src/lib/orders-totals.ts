@@ -19,10 +19,12 @@ export async function fetchOrdersTotals(params: {
   token: string | undefined;
   orderStatus: string;
   intervalDays: string;
+  timeRangeField?: 'create_time' | 'update_time';
 }): Promise<OrdersTotalsResult> {
   const query = new URLSearchParams({
     order_status: params.orderStatus,
-    time_range_field: 'update_time',
+    // Mesmo critério da listagem: aprovados no dia pela data de criação.
+    time_range_field: params.timeRangeField ?? 'create_time',
     interval_days: params.intervalDays,
   });
 

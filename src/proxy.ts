@@ -5,7 +5,7 @@ import {
   filterVersionCookie,
   isValidIntervalDays,
   isValidOrderStatus,
-  LEGACY_DEFAULT_ORDER_STATUS,
+  LEGACY_DEFAULT_ORDER_STATUSES,
   ORDERS_FILTER_CONFIG,
   REPORT_FILTER_COOKIE_MAX_AGE,
   REPORT_FILTERS_VERSION,
@@ -53,14 +53,16 @@ function handleReportFilters(
   const savedStatus = request.cookies.get(config.statusCookie)?.value;
   const savedInterval = request.cookies.get(config.intervalCookie)?.value;
 
-  // Migração única: cookies antigos com o padrão `COMPLETED` são ignorados
-  // para que o novo padrão `INVOICE_PENDING` passe a valer. Depois disso,
-  // `COMPLETED` volta a ser respeitado se for escolhido manualmente.
+  // Migração única: cookies com um padrão antigo (`COMPLETED` ou
+  // `INVOICE_PENDING`) são ignorados para que o padrão atual
+  // `READY_TO_SHIP` passe a valer. Depois disso, esses status voltam a ser
+  // respeitados se forem escolhidos manualmente.
   const versionCookie = filterVersionCookie(config.statusCookie);
   const isFiltersVersionCurrent =
     request.cookies.get(versionCookie)?.value === REPORT_FILTERS_VERSION;
   const effectiveSavedStatus =
-    !isFiltersVersionCurrent && savedStatus === LEGACY_DEFAULT_ORDER_STATUS
+    !isFiltersVersionCurrent &&
+    LEGACY_DEFAULT_ORDER_STATUSES.some((status) => status === savedStatus)
       ? undefined
       : savedStatus;
 
